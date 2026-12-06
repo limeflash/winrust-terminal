@@ -81,7 +81,7 @@ impl ChatGPTSubscriptionModel {
     /// Re-fetches the connection status. Leaves any in-flight connect attempt
     /// untouched, since the user may still be in the browser.
     pub fn refresh(&mut self, ctx: &mut ModelContext<Self>) {
-        if !AuthStateProvider::as_ref(ctx).get().is_logged_in() {
+        if !AuthStateProvider::as_ref(ctx).get().has_server_session() {
             return;
         }
         let ai_client = self.ai_client.clone();
@@ -99,7 +99,7 @@ impl ChatGPTSubscriptionModel {
     /// Re-fetches the connection status and uses the result to settle the connect attempt
     /// started from this client.
     fn resolve_pending_link(&mut self, ctx: &mut ModelContext<Self>) {
-        if !AuthStateProvider::as_ref(ctx).get().is_logged_in() {
+        if !AuthStateProvider::as_ref(ctx).get().has_server_session() {
             return;
         }
         let ai_client = self.ai_client.clone();

@@ -1992,7 +1992,7 @@ impl LLMPreferences {
         ctx: &mut ModelContext<Self>,
     ) {
         // Don't try to fetch auth'd models if the user is not logged in yet.
-        if !AuthStateProvider::as_ref(ctx).get().is_logged_in() {
+        if !AuthStateProvider::as_ref(ctx).get().has_server_session() {
             return;
         }
 
@@ -2045,7 +2045,7 @@ impl LLMPreferences {
         scope: &(impl TeamScope + ?Sized),
         ctx: &mut ModelContext<Self>,
     ) {
-        if AuthStateProvider::as_ref(ctx).get().is_logged_in() {
+        if AuthStateProvider::as_ref(ctx).get().has_server_session() {
             self.refresh_authed_models(scope, ctx);
         } else {
             self.refresh_public_models(ctx);

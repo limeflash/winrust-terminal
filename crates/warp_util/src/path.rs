@@ -339,8 +339,14 @@ pub enum TargetDirError {
 /// Retrieves the target directory.
 pub fn app_target_dir(profile: &str) -> Result<PathBuf, TargetDirError> {
     // TODO(CORE-2805): Make sure this works in distribution.
-    // Ideally we would use `CARGO_TARGET_DIR` but this isn't always available.
-    // See https://github.com/rust-lang/cargo/issues/9661.
+    // CARGO_TARGET_DIR is not set by cargo for build scripts when the
+    // directory comes from config (https://github.com/rust-lang/cargo/issues/9661),
+    // so it only helps when the caller exports it explicitly — but then it is
+    // the only correct answer: the workspace heuristic below points at a
+    // directory that may not be the one cargo writes to at all.
+    if let Some(dir) = std::env::var_os("CARGO_TARGET_DIR") {
+        return Ok(PathBuf::from(dir).join(profile));
+    }
     let manifest_dir = std::env!("CARGO_MANIFEST_DIR");
     let manifest_dir = Path::new(&manifest_dir);
     let Some(workspace_dir) = manifest_dir.parent().and_then(Path::parent) else {

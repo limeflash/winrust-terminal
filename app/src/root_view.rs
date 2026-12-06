@@ -2507,7 +2507,7 @@ impl RootView {
             .get()
             .is_onboarded()
             .unwrap_or(true);
-        if AuthStateProvider::as_ref(ctx).get().is_logged_in() {
+        if AuthStateProvider::as_ref(ctx).get().has_server_session() {
             AuthManager::handle(ctx).update(ctx, |model, ctx| model.set_user_onboarded(ctx));
         }
 
@@ -2778,7 +2778,7 @@ impl RootView {
                     mark_hoa_onboarding_completed(ctx);
                 }
 
-                if AuthStateProvider::as_ref(ctx).get().is_logged_in() {
+                if AuthStateProvider::as_ref(ctx).get().has_server_session() {
                     AuthManager::handle(ctx)
                         .update(ctx, |model, ctx| model.set_user_onboarded(ctx));
                 }
@@ -3655,9 +3655,9 @@ impl RootView {
                             // application, which ought to be valid.
                             self.web_handoff(ctx);
                         } else {
-                            // On native, force sign them out, as they should not be able to continue
-                            // to use Warp. Instead, they can sign in or up with a valid account.
-                            crate::auth::log_out(ctx);
+                            // winrust-terminal: there is no server account that could be
+                            // disabled, and logging out would wipe local state — ignore.
+                            log::warn!("ignoring UserAccountDisabled: no server account in this build");
                         }
                     }
                 }

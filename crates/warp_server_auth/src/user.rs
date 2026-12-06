@@ -189,6 +189,24 @@ impl User {
         }
     }
 
+    /// A user that exists only on this machine. Used by builds that run
+    /// without a Warp server: there is no account behind this identity, so
+    /// it is onboarded, not anonymous, and carries no server-side state.
+    pub fn local(local_id: UserUid) -> Self {
+        Self {
+            local_id,
+            metadata: UserMetadata::default(),
+            is_onboarded: true,
+            needs_sso_link: false,
+            anonymous_user_type: None,
+            is_on_work_domain: false,
+            linked_at: None,
+            personal_object_limits: None,
+            principal_type: PrincipalType::User,
+            global_skills: Vec::new(),
+        }
+    }
+
     pub fn is_user_anonymous(&self) -> bool {
         self.anonymous_user_type().is_some() && self.linked_at().is_none()
     }

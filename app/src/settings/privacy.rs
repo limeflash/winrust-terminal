@@ -507,7 +507,7 @@ impl PrivacySettings {
                     .set_value(new_value, ctx);
             });
 
-            if self.auth_state.is_logged_in() {
+            if self.auth_state.has_server_session() {
                 let auth_client = self.auth_client.clone();
                 let _ = ctx.spawn(
                     async move { auth_client.set_is_crash_reporting_enabled(new_value).await },
@@ -541,7 +541,7 @@ impl PrivacySettings {
                 let _ = settings.is_telemetry_enabled.set_value(new_value, ctx);
             });
 
-            if self.auth_state.is_logged_in() {
+            if self.auth_state.has_server_session() {
                 let auth_client = self.auth_client.clone();
                 let _ = ctx.spawn(
                     async move { auth_client.set_is_telemetry_enabled(new_value).await },
@@ -575,7 +575,7 @@ impl PrivacySettings {
                 .set_value(new_value, ctx);
         });
 
-        if self.auth_state.is_logged_in() {
+        if self.auth_state.has_server_session() {
             let auth_client = self.auth_client.clone();
             let _ = ctx.spawn(
                 async move {
@@ -682,7 +682,7 @@ impl PrivacySettings {
 
     /// Sends request(s) to update server-side user settings with current local values.
     fn update_server_with_local_settings(&self, ctx: &mut ModelContext<Self>) {
-        if self.auth_state.is_logged_in() {
+        if self.auth_state.has_server_session() {
             let auth_client = self.auth_client.clone();
             let snapshot = self.get_snapshot(ctx);
             let _ = ctx.spawn(

@@ -1599,7 +1599,7 @@ impl AgentDriver {
     ) -> Result<ModelHandle<Self>, AgentDriverError> {
         // If we're not logged in, the root view will go to an auth screen, and all subsequent steps will fail.
         // This should be impossible, since we enforce login before reaching this point.
-        if !AuthStateProvider::as_ref(ctx).get().is_logged_in() {
+        if !AuthStateProvider::as_ref(ctx).get().has_server_session() {
             return Err(AgentDriverError::NotLoggedIn);
         }
         let (terminal_inputs, config) = split_run_options(options)?;

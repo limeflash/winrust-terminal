@@ -67,6 +67,20 @@ impl WarpServerConfig {
             iap_config: None,
         }
     }
+
+    /// winrust-terminal: a build that has no Warp server behind it. The URLs
+    /// must stay parseable, so they point at a discard port on localhost that
+    /// nothing listens on; every request against them fails fast and offline.
+    pub fn local() -> Self {
+        Self {
+            server_root_url: "http://127.0.0.1:9".into(),
+            prewarmed_sandbox_control_url: None,
+            rtc_server_url: "ws://127.0.0.1:9/graphql/v2".into(),
+            session_sharing_server_url: None,
+            firebase_auth_api_key: String::new().into(),
+            iap_config: None,
+        }
+    }
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -84,6 +98,14 @@ impl OzConfig {
     pub fn production() -> Self {
         Self {
             oz_root_url: "https://oz.warp.dev".into(),
+            workload_audience_url: None,
+        }
+    }
+
+    /// winrust-terminal: no Oz service exists behind this build.
+    pub fn local() -> Self {
+        Self {
+            oz_root_url: "http://127.0.0.1:9".into(),
             workload_audience_url: None,
         }
     }

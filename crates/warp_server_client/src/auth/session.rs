@@ -258,6 +258,9 @@ impl AuthSession {
                 }
             }
             Credentials::SessionCookie => Ok(AuthToken::NoAuth),
+            // winrust-terminal: no server account exists; authenticated requests
+            // are not possible, so hand out "no auth" like session cookies do.
+            Credentials::Local => Ok(AuthToken::NoAuth),
             #[cfg(any(feature = "integration_tests", feature = "skip_login"))]
             Credentials::Test => Ok(AuthToken::NoAuth),
         }
@@ -313,7 +316,10 @@ impl AuthSession {
         let current_refresh_token = match self.auth_state.credentials() {
             Some(Credentials::Firebase(tokens)) => Some(tokens.refresh_token),
             Some(
-                Credentials::ApiKey { .. } | Credentials::Bearer(_) | Credentials::SessionCookie,
+                Credentials::ApiKey { .. }
+                | Credentials::Bearer(_)
+                | Credentials::SessionCookie
+                | Credentials::Local,
             )
             | None => None,
             #[cfg(any(feature = "integration_tests", feature = "skip_login"))]

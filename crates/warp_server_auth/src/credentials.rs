@@ -27,6 +27,9 @@ pub enum Credentials {
     Bearer(String),
     /// Authentication derived from an ambient browser session cookie.
     SessionCookie,
+    /// No account at all: a purely local identity used by builds that run
+    /// without a Warp server. There is nothing to refresh, reauth or send.
+    Local,
     /// Test credentials used in unit tests, integration tests, and skip_login builds.
     #[cfg(any(test, feature = "integration_tests", feature = "skip_login"))]
     Test,
@@ -40,6 +43,7 @@ impl Credentials {
             Credentials::ApiKey { .. } => None,
             Credentials::Bearer(_) => None,
             Credentials::SessionCookie => None,
+            Credentials::Local => None,
             #[cfg(any(test, feature = "integration_tests", feature = "skip_login"))]
             Credentials::Test => None,
         }
@@ -52,6 +56,7 @@ impl Credentials {
             Credentials::Firebase(_) => None,
             Credentials::Bearer(_) => None,
             Credentials::SessionCookie => None,
+            Credentials::Local => None,
             #[cfg(any(test, feature = "integration_tests", feature = "skip_login"))]
             Credentials::Test => None,
         }
@@ -64,6 +69,7 @@ impl Credentials {
             Credentials::Firebase(_) => None,
             Credentials::Bearer(_) => None,
             Credentials::SessionCookie => None,
+            Credentials::Local => None,
             #[cfg(any(test, feature = "integration_tests", feature = "skip_login"))]
             Credentials::Test => None,
         }
@@ -76,6 +82,7 @@ impl Credentials {
             Credentials::ApiKey { .. } => None,
             Credentials::Bearer(_) => None,
             Credentials::SessionCookie => None,
+            Credentials::Local => None,
             #[cfg(any(test, feature = "integration_tests", feature = "skip_login"))]
             Credentials::Test => None,
         }
@@ -88,6 +95,7 @@ impl Credentials {
             Credentials::ApiKey { key, .. } => AuthToken::ApiKey(key.clone()),
             Credentials::Bearer(token) => AuthToken::Bearer(token.clone()),
             Credentials::SessionCookie => AuthToken::NoAuth,
+            Credentials::Local => AuthToken::NoAuth,
             #[cfg(any(test, feature = "integration_tests", feature = "skip_login"))]
             Credentials::Test => AuthToken::NoAuth,
         }
@@ -97,6 +105,7 @@ impl Credentials {
     pub fn is_externally_managed(&self) -> bool {
         match self {
             Credentials::Bearer(_) => true,
+            Credentials::Local => true,
             Credentials::Firebase(_) | Credentials::ApiKey { .. } | Credentials::SessionCookie => {
                 false
             }
@@ -114,6 +123,7 @@ impl Credentials {
             Credentials::ApiKey { key, .. } => Some(LoginToken::ApiKey(key.clone())),
             Credentials::Bearer(_) => None,
             Credentials::SessionCookie => Some(LoginToken::SessionCookie),
+            Credentials::Local => None,
             #[cfg(any(test, feature = "integration_tests", feature = "skip_login"))]
             Credentials::Test => None,
         }

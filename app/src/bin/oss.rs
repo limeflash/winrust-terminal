@@ -13,8 +13,9 @@ fn main() -> Result<()> {
         ChannelConfig {
             app_id: AppId::new("dev", "warp", "WarpOss"),
             logfile_name: "warp-oss.log".into(),
-            server_config: WarpServerConfig::production(),
-            oz_config: OzConfig::production(),
+            // winrust-terminal: this build talks to no Warp server.
+            server_config: WarpServerConfig::local(),
+            oz_config: OzConfig::local(),
             telemetry_config: None,
             crash_reporting_config: None,
             autoupdate_config: None,

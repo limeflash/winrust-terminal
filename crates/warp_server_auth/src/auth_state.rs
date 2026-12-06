@@ -113,8 +113,7 @@ impl AuthState {
 
     /// Creates and initializes auth state. Checks, in order:
     /// 1. Test user (test/integration/skip_login builds)
-    /// 2. WARP_USER_SECRET environment variable
-    /// 3. Persisted user from secure storage
+    /// 2. winrust-terminal: a local identity (this build has no server to log in to)
     #[cfg_attr(target_family = "wasm", allow(dead_code))]
     pub fn initialize(ctx: &AppContext) -> Self {
         let state = Self::new(ctx);
@@ -131,33 +130,12 @@ impl AuthState {
             return state;
         }
 
-        // Try WARP_USER_SECRET environment variable.
-        if let Some(persisted) = option_env!("WARP_USER_SECRET")
-            .and_then(|s| serde_json::from_str::<PersistedUser>(s).ok())
-        {
-            state.apply_persisted_user(persisted);
-            return state;
-        }
-
-        // Try reading from secure storage.
-        match PersistedUser::from_secure_storage(ctx) {
-            Ok(persisted) => {
-                if persisted.auth_tokens.refresh_token.is_empty() {
-                    log::warn!(
-                        "Found persisted user with empty refresh token; clearing secure storage entry"
-                    );
-                    let _ = PersistedUser::remove_from_secure_storage(ctx).map_err(|err| {
-                        log::warn!("Unable to clear invalid user from secure storage: {err:?}");
-                    });
-                } else {
-                    state.apply_persisted_user(persisted);
-                }
-            }
-            Err(err) => {
-                log::info!("Unable to read user from secure storage: {err:?}");
-            }
-        }
-
+        // winrust-terminal: there is no Warp server behind this build, so it always
+        // runs with a local identity derived from the persisted anonymous id.
+        // Nothing is restored from secure storage and no login can ever appear.
+        let local_id = UserUid::new(&state.anonymous_id.to_string());
+        state.set_user(Some(User::local(local_id)));
+        state.set_credentials(Some(Credentials::Local));
         state
     }
 
@@ -223,6 +201,7 @@ impl AuthState {
             (Some(_), Some(Credentials::ApiKey { .. })) => PersistAction::DoNothing,
             (Some(_), Some(Credentials::Bearer(_))) => PersistAction::DoNothing,
             (Some(_), Some(Credentials::SessionCookie)) => PersistAction::DoNothing,
+            (Some(_), Some(Credentials::Local)) => PersistAction::DoNothing,
             #[cfg(any(test, feature = "integration_tests", feature = "skip_login"))]
             (Some(_), Some(Credentials::Test)) => PersistAction::DoNothing,
             // Credentials without a user, or user without credentials - transient states
@@ -346,6 +325,18 @@ impl AuthState {
     /// Determines whether the user should be considered as logged in.
     pub fn is_logged_in(&self) -> bool {
         self.credentials.read().is_some()
+    }
+
+    /// Returns whether there is a real server-side account behind this session.
+    /// winrust-terminal: the local identity counts as "logged in" for every UI
+    /// gate, but it has no server behind it, so anything that is about to make
+    /// a network call must check this instead of [`Self::is_logged_in`].
+    pub fn has_server_session(&self) -> bool {
+        let credentials = self.credentials.read();
+        matches!(
+            credentials.as_ref(),
+            Some(credentials) if !matches!(credentials, Credentials::Local)
+        )
     }
 
     /// Returns whether the user should be treated as not having a full account.

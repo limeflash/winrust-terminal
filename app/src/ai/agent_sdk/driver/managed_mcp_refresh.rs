@@ -399,7 +399,7 @@ pub(super) async fn keep_run_credentials_valid(foreground: &ModelSpawner<AgentDr
         foreground
             .spawn(|_, ctx| {
                 let auth_state = AuthStateProvider::as_ref(ctx).get();
-                auth_state.is_logged_in() && !auth_state.needs_reauth()
+                auth_state.has_server_session() && !auth_state.needs_reauth()
             })
             .await
             .unwrap_or(false)
