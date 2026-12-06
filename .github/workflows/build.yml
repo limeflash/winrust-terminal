@@ -67,6 +67,9 @@ jobs:
 
       - name: Pack
         id: pack
+        env:
+          # prepare_bundled_resources.ps1 runs the built exe with dump-settings-schema (as bundle.ps1 does)
+          SETTINGS_SCHEMA_EXECUTABLE: 'C:\t\release\warp-oss.exe'
         run: |
           $ErrorActionPreference = 'Stop'
           $out = 'C:\t\release'
