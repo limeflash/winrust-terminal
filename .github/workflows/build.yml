@@ -1,0 +1,93 @@
+# Builds WinRust Terminal for Windows x64 on every push to winrust-terminal and on pull requests,
+# packs it as a zip (the exe, ConPTY/OpenConsole, the DirectX shader compiler, the MSVC runtime and the
+# bundled resources) and keeps it as an artifact. A tag v* also publishes the zip as a release, which
+# the WinRust installer downloads.
+#
+# Nothing is built on anyone's PC: this is the only build.
+name: build
+on:
+  push:
+    branches: [winrust-terminal]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write # the release on a tag
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: '0'
+  # D: (the workspace) is small on hosted Windows runners; the target dir goes to C:.
+  CARGO_TARGET_DIR: C:\t
+  CARGO_HOME: C:\cargo
+  LIBCLANG_PATH: C:\Program Files\LLVM\bin
+  # app/build.rs names the product with these (what bundle.ps1 sets for the oss channel).
+  CARGO_BIN_NAME: oss
+  WARP_APP_NAME: WarpOss
+  FEATURES: release_bundle,gui
+
+jobs:
+  windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 350
+    steps:
+      - name: Long paths
+        run: git config --system core.longpaths true
+
+      - uses: actions/checkout@v4
+        with:
+          lfs: false # only the natural-language classifier's models are in LFS, and it is not built
+
+      - name: protoc
+        run: choco install protoc --no-progress -y
+
+      - name: Toolchain from rust-toolchain.toml
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> C:\t'
+          cache-on-failure: true
+          save-if: ${{ github.event_name != 'pull_request' }}
+
+      - name: Build
+        run: cargo build -p warp --release --bin warp-oss --features $env:FEATURES
+
+      - name: Pack
+        id: pack
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = 'C:\t\release'
+          $pkg = 'C:\pkg\WinRustTerminal'
+          New-Item -ItemType Directory -Force $pkg | Out-Null
+          Copy-Item "$out\warp-oss.exe" $pkg
+          $assets = 'app\assets\windows\x64'
+          foreach ($f in 'conpty.dll','OpenConsole.exe','dxcompiler.dll','dxil.dll','vcruntime140.dll','vcruntime140_1.dll','msvcp140.dll') {
+            Copy-Item (Join-Path $assets $f) $pkg
+          }
+          & script\windows\prepare_bundled_resources.ps1 -DestinationDir "$pkg\resources" -Channel oss
+          Copy-Item LICENSE-AGPL, LICENSE-MIT, README.md $pkg
+          $zip = 'C:\pkg\WinRustTerminal-x64.zip'
+          Compress-Archive -Path "$pkg\*" -DestinationPath $zip -CompressionLevel Optimal
+          $sha = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$sha  WinRustTerminal-x64.zip" | Set-Content -Encoding ascii 'C:\pkg\WinRustTerminal-x64.zip.sha256'
+          "zip=$zip" >> $env:GITHUB_OUTPUT
+          Get-ChildItem $pkg | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WinRustTerminal-x64
+          path: |
+            C:\pkg\WinRustTerminal-x64.zip
+            C:\pkg\WinRustTerminal-x64.zip.sha256
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME C:\pkg\WinRustTerminal-x64.zip C:\pkg\WinRustTerminal-x64.zip.sha256 --title "WinRust Terminal $env:GITHUB_REF_NAME" --notes "Built by CI from $env:GITHUB_SHA." --prerelease
