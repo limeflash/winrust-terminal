@@ -24,7 +24,7 @@
 <p align="center"><sub>Pictures on this page are design mockups in the WinRust style, not screenshots yet.</sub></p>
 
 > [!WARNING]
-> Work in progress, nothing is released yet. Today the code builds and runs as Warp's open-source client with the account replaced by a local identity and every warp.dev address switched off; the cloud parts are being cut out and the WinRust look comes after that. See [the plan](WINRUST-TERMINAL.md).
+> Work in progress. The first release (v0.1.0) is Warp's open-source client with the account replaced by a local identity and every warp.dev address switched off; the cloud parts are being cut out and the WinRust look comes after that. See [the plan](WINRUST-TERMINAL.md).
 
 ## What stays from Warp
 
@@ -75,7 +75,9 @@
 
 ## Install
 
-With [WinRust RE](https://github.com/limeflash/winrust-re/releases/latest): tick **Terminal** in the installer. It downloads the latest release of this repository, checks it against the signed manifest and puts it into Program Files; WinRust's daily update keeps it current. *(Coming with the first release.)*
+With [WinRust RE](https://github.com/limeflash/winrust-re/releases/latest): tick **Terminal** in the installer. It downloads the latest release of this repository (`WinRustTerminal-x64.zip`, 148 MB), checks it against the release's SHA-256 and unpacks it into `Program Files\winrust-terminal`. WinRust's daily update brings newer releases without closing open terminal windows. Without internet the installer puts in WinRust's old built-in terminal, and the next update replaces it.
+
+Or by hand: unpack the zip from [Releases](https://github.com/limeflash/winrust-terminal/releases/latest) anywhere and run `warp-oss.exe`.
 
 ## Build
 
