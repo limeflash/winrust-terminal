@@ -41,7 +41,7 @@ jobs:
       - name: Long paths
         run: git config --system core.longpaths true
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           lfs: false # only the natural-language classifier's models are in LFS, and it is not built
 
@@ -50,6 +50,11 @@ jobs:
 
       - name: Toolchain from rust-toolchain.toml
         run: rustup toolchain install
+
+      - name: cargo-about (third-party licenses in the zip)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@0.8.4
 
       - uses: Swatinem/rust-cache@v2
         with:
