@@ -1,6 +1,6 @@
 # winrust-terminal — дизайн форка Warp
 
-Терминал на базе открытого клиента [warpdotdev/warp](https://github.com/warpdotdev/warp) для WinRust: без аккаунта, без облака, вся «крутость» — локально. Живёт в репозитории WinRust: `plugins/winrust-terminal` — отдельный cargo-workspace (исключён из корневого), свой toolchain и Cargo.lock. Импортирован 2026-12-05 без истории Warp с upstream `2bc200cbe` (warpdotdev/warp master); обновления upstream — переносом диффов между тегами.
+Терминал на базе открытого клиента [warpdotdev/warp](https://github.com/warpdotdev/warp) для WinRust: без аккаунта, без облака, вся «крутость» — локально. Репозиторий: форк [limeflash/winrust-terminal](https://github.com/limeflash/winrust-terminal), ветка `winrust-terminal` (по умолчанию) поверх `master`, который повторяет upstream. Установщик WinRust скачивает готовый терминал из релизов форка (фаза 10).
 
 Решения владельца (2026-12-05):
 - **AI:** сначала вырезаем облачный AI полностью; локальные CLI-агенты (Vibe, Claude Code, Codex, OpenCode) остаются; к AI на своих моделях вернёмся позже.
@@ -14,7 +14,7 @@
 ## Статус (фаза 0 — база)
 
 Готово и проверено:
-- [x] Клон upstream, toolchain 1.94.0; затем перенос в `plugins/winrust-terminal` без macOS-частей, arm64, внутренних спецификаций/CI Warp, тестовых данных ref_tests/integration и ONNX-моделей (классификатор NL нужен только облачному AI).
+- [x] Форк upstream на GitHub, toolchain 1.94.0.
 - [x] Сборочные зависимости Windows: MSVC 14.44 + Win SDK 26100 (уже стояли), jq, protoc, CMake, LLVM/libclang (winget).
 - [x] Патч `app_target_dir` (`crates/warp_util/src/path.rs:340`): уважает `CARGO_TARGET_DIR`, когда он задан — иначе сборку на диск с местом не положить (их TODO CORE-2805). Сборка идёт в `D:\warp-target`.
 - [x] Базовая сборка **как есть**: `cargo build -p warp` — успешно; `D:\warp-target\debug\warp-oss.exe` (debug, ~404 МБ). conpty.dll/dxcompiler/icon кладутся билдом рядом с exe.
@@ -58,7 +58,7 @@ cargo build -p warp
 | 7 | GraphQL | Обрезать `crates/graphql`: удалить `client.rs`, `subscriptions/`, серверные операции; типы/scalars остаются (или полная срезка с заменой `ServerTimestamp` и конверсий) | средний |
 | 8 | Брендинг | Бинарь `winrust-terminal` (`[[bin]]` + `default-run`), `AppId::new("dev","winrust","WinRustTerminal")`, scheme `winrust-terminal://`, `WINDOW_TITLE`, меню, About, `WARP_APP_NAME`/ProductName в `build.rs:474,512`, иконки `app/channels/winrust/*`, `windows-installer.iss` | средний |
 | 9 | Стиль WinRust и агенты | Тема Obsidian (токены из `design\obsidian`, Inter + JetBrains Mono), свои дефолты; OSC-слушатель Vibe; панель подтверждений агента, «Send to agent» у блока, экран Agents (мокапы `G:\projects\winrust-wt\design\winrust-terminal\`) | средний |
-| 10 | Плагин WinRust | В winrust: `payload.txt` + install/uninstall/rollback для winrust-terminal (образец — winrust-disk), автообновление из релизов winrust-re; хоткей Ctrl+Alt+T и пункт Win+X «Терминал» → winrust-terminal; «открыть здесь» в реестре (deep links уже есть: `winrust-terminal://action/new_tab?path=…`); дефолтный терминал Windows — ключи `DelegationConsole`/`DelegatedConsole` | средний |
+| 10 | Плагин WinRust | Релизы форка: zip (exe + conpty/OpenConsole/dxcompiler) + `manifest.txt`/`manifest.sig` тем же ключом, что у winrust-re (`winrust-sign`). В winrust: галочка «Terminal» в установщике скачивает последний релиз форка, проверяет подпись и sha256, ставит в Program Files; install/uninstall/rollback (образец — winrust-disk); автообновление WinRust смотрит и в релизы форка; хоткей Ctrl+Alt+T и пункт Win+X «Терминал» → winrust-terminal; «открыть здесь» в реестре (deep links уже есть: `winrust-terminal://action/new_tab?path=…`); дефолтный терминал Windows — ключи `DelegationConsole`/`DelegatedConsole` | средний |
 
 Порядок фаз 3–7 допускает перестановку; но «стабы раньше удаления» (крейт удаляется, только когда все его потребители уже стаблены) — обязательное правило.
 
