@@ -180,86 +180,119 @@ pub(super) fn spawn(
     // Create the pseudoconsole, giving it the handle to the client side of the pipe.
     let pty_handle = match unsafe { conpty_api.create(size.to_coord(), client, 0) } {
         Ok(pty_handle) => pty_handle,
-        Err(err) => return Err(PtySpawnError::CreatePseudoConsoleFailed(err)),
-    };
-
-    // Tell the pseudoconsole that it is already visible.
-    let _ = unsafe { conpty_api.show_hide(pty_handle, true) };
-
-    // Spawn the child process, and tell it to communicate via the pseudoconsole.
-    // The default zeros the memory.
-    let mut startup_info = STARTUPINFOEXW::default();
-    startup_info.StartupInfo.cb = std::mem::size_of::<STARTUPINFOEXW>() as u32;
-    startup_info.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
-
-    let mut attrs = unsafe {
-        ProcThreadAttributeList::new()
-            .map_err(PtySpawnError::InitializeThreadAttributeListFailed)?
-    };
-    attrs
-        .set_pty_connection(pty_handle)
-        .map_err(PtySpawnError::SetThreadAttributeListFailed)?;
-    startup_info.lpAttributeList = attrs.as_mut_ptr();
-
-    // Create the hosted shell process.
-    let shell_command = match &shell_starter {
-        ShellStarter::Direct(shell_starter) | ShellStarter::MSYS2(shell_starter) => {
-            shell_command(shell_starter)?
-        }
-        ShellStarter::Wsl(wsl_shell_starter) => wsl_shell_command(wsl_shell_starter)?,
-        ShellStarter::DockerSandbox(_) => {
-            // Docker sandbox shells are only supported on Unix; they should
-            // never reach the Windows PTY spawn path. Surface as an error
-            // rather than panicking so a rogue persisted/round-tripped
-            // sandbox starter degrades gracefully on Windows.
-            report_error!("Docker sandbox shell starter reached the Windows PTY spawn path");
-            return Err(PtySpawnError::UnsupportedShellStarter(
-                "Docker sandbox shells are not supported on Windows".to_owned(),
-            ));
+        Err(err) => {
+            let mut server = server;
+            unsafe { windows::core::Free::free(&mut server) };
+            return Err(PtySpawnError::CreatePseudoConsoleFailed(err));
         }
     };
-    let mut process_information = PROCESS_INFORMATION::default();
 
-    let start_directory = options
-        .start_dir
-        .filter(|start_dir| start_dir.is_dir())
-        .or_else(|| {
-            std::env::var_os("USERPROFILE")
-                .map(PathBuf::from)
-                .filter(|path| path.is_dir())
-        })
-        .map(|path| HSTRING::from(path.as_os_str()));
+    // winrust-terminal: from here on a failure (the shell is missing, an antivirus blocks it, ...)
+    // must close the pseudoconsole and our end of the pipe; returning early used to leave an
+    // OpenConsole.exe running for every failed new tab.
+    let process_information = match (|| -> Result<PROCESS_INFORMATION, PtySpawnError> {
+        // Tell the pseudoconsole that it is already visible.
+        let _ = unsafe { conpty_api.show_hide(pty_handle, true) };
 
-    unsafe {
-        CreateProcessW(
-            PCWSTR::null(), /* lpApplicationName */
-            Some(PWSTR::from_raw(shell_command.as_ptr().cast_mut())),
-            None,  /* lpProcessAttributes */
-            None,  /* lpThreadAttributes */
-            false, /* bInheritHandles */
-            PROCESS_CREATION_FLAGS(0)
-                | EXTENDED_STARTUPINFO_PRESENT
-                | CREATE_UNICODE_ENVIRONMENT
-                | CREATE_BREAKAWAY_FROM_JOB,
-            Some(environment_block.as_ptr() as *const std::ffi::c_void),
-            start_directory
-                .as_ref()
-                .map(|hstring| PCWSTR::from_raw(hstring.as_ptr()))
-                .unwrap_or(PCWSTR::null()),
-            &startup_info.StartupInfo as *const STARTUPINFOW,
-            &mut process_information,
-        )
-        .map_err(|error| {
-            let detail = shell_starter.shell_detail();
-            PtySpawnError::CreateShellProcessFailed { detail, error }
-        })?;
-    }
+        // Spawn the child process, and tell it to communicate via the pseudoconsole.
+        // The default zeros the memory.
+        let mut startup_info = STARTUPINFOEXW::default();
+        startup_info.StartupInfo.cb = std::mem::size_of::<STARTUPINFOEXW>() as u32;
+        startup_info.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+
+        let mut attrs = unsafe {
+            ProcThreadAttributeList::new()
+                .map_err(PtySpawnError::InitializeThreadAttributeListFailed)?
+        };
+        attrs
+            .set_pty_connection(pty_handle)
+            .map_err(PtySpawnError::SetThreadAttributeListFailed)?;
+        startup_info.lpAttributeList = attrs.as_mut_ptr();
+
+        // Create the hosted shell process.
+        let shell_command = match &shell_starter {
+            ShellStarter::Direct(shell_starter) | ShellStarter::MSYS2(shell_starter) => {
+                shell_command(shell_starter)?
+            }
+            ShellStarter::Wsl(wsl_shell_starter) => wsl_shell_command(wsl_shell_starter)?,
+            ShellStarter::DockerSandbox(_) => {
+                // Docker sandbox shells are only supported on Unix; they should
+                // never reach the Windows PTY spawn path. Surface as an error
+                // rather than panicking so a rogue persisted/round-tripped
+                // sandbox starter degrades gracefully on Windows.
+                report_error!("Docker sandbox shell starter reached the Windows PTY spawn path");
+                return Err(PtySpawnError::UnsupportedShellStarter(
+                    "Docker sandbox shells are not supported on Windows".to_owned(),
+                ));
+            }
+        };
+        let mut process_information = PROCESS_INFORMATION::default();
+
+        let start_directory = options
+            .start_dir
+            .filter(|start_dir| start_dir.is_dir())
+            .or_else(|| {
+                std::env::var_os("USERPROFILE")
+                    .map(PathBuf::from)
+                    .filter(|path| path.is_dir())
+            })
+            .map(|path| HSTRING::from(path.as_os_str()));
+
+        unsafe {
+            CreateProcessW(
+                PCWSTR::null(), /* lpApplicationName */
+                Some(PWSTR::from_raw(shell_command.as_ptr().cast_mut())),
+                None,  /* lpProcessAttributes */
+                None,  /* lpThreadAttributes */
+                false, /* bInheritHandles */
+                PROCESS_CREATION_FLAGS(0)
+                    | EXTENDED_STARTUPINFO_PRESENT
+                    | CREATE_UNICODE_ENVIRONMENT
+                    | CREATE_BREAKAWAY_FROM_JOB,
+                Some(environment_block.as_ptr() as *const std::ffi::c_void),
+                start_directory
+                    .as_ref()
+                    .map(|hstring| PCWSTR::from_raw(hstring.as_ptr()))
+                    .unwrap_or(PCWSTR::null()),
+                &startup_info.StartupInfo as *const STARTUPINFOW,
+                &mut process_information,
+            )
+            .map_err(|error| {
+                let detail = shell_starter.shell_detail();
+                PtySpawnError::CreateShellProcessFailed { detail, error }
+            })?;
+        }
+        Ok(process_information)
+    })() {
+        Ok(process_information) => process_information,
+        Err(err) => {
+            let mut server = server;
+            unsafe {
+                conpty_api.close(pty_handle);
+                windows::core::Free::free(&mut server);
+            }
+            return Err(err);
+        }
+    };
 
     let _ = unsafe { conpty_api.release(pty_handle) };
 
     let pipe = unsafe { mio::windows::NamedPipe::from_raw_handle(server.0 as *mut _) };
-    let child_exit_watcher = ChildExitWatcher::new(process_information.hProcess, event_loop_tx)
-        .map_err(PtySpawnError::ChildExitWatcherFailed)?;
+    let child_exit_watcher =
+        match ChildExitWatcher::new(process_information.hProcess, event_loop_tx) {
+            Ok(watcher) => watcher,
+            Err(err) => {
+                // The shell is running but nothing would ever notice it exit: end it, and let
+                // `pipe` (dropped here) close our end; the console host goes with its last client.
+                unsafe {
+                    let _ = TerminateProcess(process_information.hProcess, 1);
+                    let _ = CloseHandle(process_information.hProcess);
+                    let _ = CloseHandle(process_information.hThread);
+                    conpty_api.close(pty_handle);
+                }
+                return Err(PtySpawnError::ChildExitWatcherFailed(err));
+            }
+        };
     let child = PseudoConsoleChild {
         process_info: process_information,
     };
