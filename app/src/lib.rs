@@ -623,8 +623,11 @@ impl LaunchMode {
     /// fixed port. Only GUI instances start it, since co-located windowless processes (daemon,
     /// CLI, proxy, TUI) would otherwise contend for the fixed port.
     #[cfg_attr(target_family = "wasm", allow(dead_code))]
+    ///
+    /// winrust-terminal: never. Its routes only let warp.dev see that Warp is installed and serve
+    /// profiling; the terminal needs neither, nor an open loopback port.
     fn should_start_local_http_server(&self) -> bool {
-        self.is_gui()
+        false
     }
 
     /// Returns `true` if this process can build and sync codebase indices.
