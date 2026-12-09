@@ -49,11 +49,23 @@ pub(super) async fn forward_uri_to_sole_running_instance(
     // run before we have a `AppContext`.  We explicitly create it with
     // a single backing thread, as we don't need an entire pool of threads.
     let background_executor = Arc::new(Background::new(1, |_| "forward-uris".to_owned()));
-    let client = Client::connect(
-        ConnectionAddress::from(uri_named_pipe_name()),
-        background_executor,
-    )
-    .await?;
+    // winrust-terminal: the running instance takes the single-instance mutex a second or more
+    // before it opens this pipe. A second launch in that window (WinRust opening a folder right
+    // after starting the terminal) used to fail to connect and start a whole second instance;
+    // it now waits for the pipe for up to ten seconds.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let client = loop {
+        match Client::connect(
+            ConnectionAddress::from(uri_named_pipe_name()),
+            background_executor.clone(),
+        )
+        .await
+        {
+            Ok(client) => break client,
+            Err(err) if std::time::Instant::now() >= deadline => return Err(err),
+            Err(_) => warpui::r#async::Timer::after(std::time::Duration::from_millis(100)).await,
+        };
+    };
     let uri_service_caller = ipc::service_caller::<UriService>(Arc::new(client));
     let _ = uri_service_caller.call(urls).await?;
     Ok(())
