@@ -618,18 +618,6 @@ impl LaunchMode {
         }
     }
 
-    /// Whether this launch mode should start the local loopback HTTP server
-    /// (`crates/http_server`), which serves app-installation detection and profiling on a
-    /// fixed port. Only GUI instances start it, since co-located windowless processes (daemon,
-    /// CLI, proxy, TUI) would otherwise contend for the fixed port.
-    #[cfg_attr(target_family = "wasm", allow(dead_code))]
-    ///
-    /// winrust-terminal: never. Its routes only let warp.dev see that Warp is installed and serve
-    /// profiling; the terminal needs neither, nor an open loopback port.
-    fn should_start_local_http_server(&self) -> bool {
-        false
-    }
-
     /// Returns `true` if this process can build and sync codebase indices.
     fn supports_indexing(&self) -> bool {
         match self {
@@ -932,7 +920,10 @@ fn run_worker_command(worker: &warp_cli::WorkerCommand) -> Result<()> {
             crate::ai::agent_sdk::driver::harness::acp::run_bridge(launch_file)
         }
         #[cfg(not(target_family = "wasm"))]
-        warp_cli::WorkerCommand::ComputerUseMcp(args) => run_computer_use_mcp(args),
+        warp_cli::WorkerCommand::ComputerUseMcp(_) => {
+            // winrust-terminal: the stdio computer-use MCP server (crates/computer_use_mcp) is cut.
+            Err(anyhow!("The computer use MCP server is not available in this build"))
+        }
         #[cfg(not(target_family = "wasm"))]
         warp_cli::WorkerCommand::RipgrepSearch {
             parent,
@@ -958,64 +949,6 @@ fn run_worker_command(worker: &warp_cli::WorkerCommand) -> Result<()> {
             panic!("Worker process not supported on WASM: {worker:?}")
         }
     }
-}
-
-/// Serves computer-use tools to an external agent harness over MCP on stdin/stdout.
-#[cfg(not(target_family = "wasm"))]
-fn run_computer_use_mcp(args: &warp_cli::computer_use_mcp::ComputerUseMcpArgs) -> Result<()> {
-    use computer_use_mcp::{
-        ComputerUseMcpConfig, ImageConstraints, KeyDialect, RecordingDestination,
-        ScreenshotDestination,
-    };
-    use warp_cli::computer_use_mcp::ComputerUseModelFamily;
-
-    use crate::ai::blocklist::video_recording_enabled;
-
-    if !FeatureFlag::ComputerUseMcp.is_enabled() {
-        return Err(anyhow!(
-            "The computer use MCP server is not enabled in this build"
-        ));
-    }
-    // Stdout is the protocol channel, so log to stderr. No crash reporting, no initialize_app.
-    warp_logging::init(warp_logging::LogConfig {
-        frontend: LogFrontend::Cli,
-        log_destination: Some(LogDestination::Stderr),
-        ..Default::default()
-    })?;
-    let run = args
-        .run_id
-        .as_ref()
-        .map(|run_id| {
-            let cli = std::env::current_exe().context("Failed to locate the Warp CLI")?;
-            anyhow::Ok((cli, run_id.clone()))
-        })
-        .transpose()?;
-    let recording = if args.no_recording || !video_recording_enabled() {
-        None
-    } else if let Some((cli, run_id)) = run.clone() {
-        Some(RecordingDestination::OzRun { cli, run_id })
-    } else {
-        Some(RecordingDestination::Directory(
-            args.recordings_dir
-                .clone()
-                .unwrap_or_else(|| std::env::temp_dir().join("warp-computer-use-recordings")),
-        ))
-    };
-    let (defaults, key_dialect) = match args.model_family {
-        ComputerUseModelFamily::Anthropic => (ImageConstraints::ANTHROPIC, KeyDialect::Anthropic),
-        ComputerUseModelFamily::OpenAi => (ImageConstraints::OPENAI, KeyDialect::OpenAi),
-    };
-    computer_use_mcp::run_stdio(ComputerUseMcpConfig {
-        image_constraints: ImageConstraints {
-            max_long_edge_px: args.max_long_edge_px.unwrap_or(defaults.max_long_edge_px),
-            max_total_px: args.max_total_px.unwrap_or(defaults.max_total_px),
-        },
-        key_dialect,
-        settle_delay: std::time::Duration::from_millis(args.settle_ms),
-        recording,
-        recording_end_card: FeatureFlag::VideoRecordingEndCard.is_enabled(),
-        screenshots: run.map(|(cli, run_id)| ScreenshotDestination { cli, run_id }),
-    })
 }
 
 /// Runs an integration test using the provided test driver.
@@ -2765,16 +2698,6 @@ pub(crate) fn initialize_app(
         aliases.connect(ctx);
     });
 
-    #[cfg(not(target_family = "wasm"))]
-    if launch_mode.should_start_local_http_server() {
-        ctx.add_singleton_model(move |ctx| {
-            let routers = vec![
-                app_installation_detection::make_router(),
-                profiling::make_router(),
-            ];
-            http_server::HttpServer::new(routers, ctx)
-        });
-    }
     #[cfg(feature = "local_fs")]
     if matches!(
         launch_mode,

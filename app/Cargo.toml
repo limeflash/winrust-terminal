@@ -304,13 +304,11 @@ winit = { workspace = true }
 wgpu.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-app-installation-detection.workspace = true
 async-io.workspace = true
 axum.workspace = true
 build_cache.workspace = true
 cloud_object_persistence.workspace = true
 comfy-table = "7.1.4"
-computer_use_mcp.workspace = true
 inquire = "0.9.1"
 diesel = { workspace = true, features = ["sqlite", "chrono"] }
 diesel_migrations = { version = "2.2.0", features = ["sqlite"] }
@@ -318,7 +316,6 @@ env_logger.workspace = true
 git2 = { version = "0.20.4", default-features = false, features = [
     "vendored-libgit2",
 ] }
-http_server.workspace = true
 hyper.workspace = true
 libsqlite3-sys = { version = "0.33.0", features = ["bundled"] }
 mio = { version = "1.1.1", features = ["os-poll", "os-ext"] }
@@ -330,7 +327,8 @@ preview_proxy.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
 tracing-opentelemetry.workspace = true
-tracing-subscriber.workspace = true
+# winrust-terminal: app-installation-detection used to switch env-filter on for the whole build.
+tracing-subscriber = { workspace = true, features = ["env-filter"] }
 warp_errors = { workspace = true, features = ["tokio-errors", "websocket-errors"] }
 
 # AWS SDK (loading credentials for BYO LLM)

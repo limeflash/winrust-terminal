@@ -1633,7 +1633,7 @@ const COMPUTER_USE_MCP_FORWARDED_ENV_VARS: &[&str] = &[
 
 /// How long a harness waits for a computer use tool call, with headroom over the longest call.
 const COMPUTER_USE_MCP_TOOL_TIMEOUT: Duration =
-    Duration::from_secs(computer_use_mcp::STOP_RECORDING_TIMEOUT.as_secs() + 60);
+    Duration::from_secs(9 * 60 + 60);
 
 impl AgentDriver {
     /// Adds the built-in computer use MCP server to a third-party harness's MCP servers when

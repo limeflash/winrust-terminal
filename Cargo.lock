@@ -638,23 +638,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "app-installation-detection"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "axum",
- "axum-extra",
- "command",
- "nix 0.26.4",
- "tokio",
- "tower",
- "tower-http",
- "tracing",
- "tracing-subscriber",
- "win32job",
-]
-
-[[package]]
 name = "approx"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3341,25 +3324,6 @@ dependencies = [
  "windows 0.62.2",
  "x11rb",
  "zbus",
-]
-
-[[package]]
-name = "computer_use_mcp"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "base64 0.22.1",
- "command",
- "computer_use",
- "libc",
- "log",
- "rmcp",
- "schemars 1.0.4",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
 ]
 
 [[package]]
@@ -6585,21 +6549,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "http_server"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "axum",
- "log",
- "tokio",
- "tower",
- "tower-http",
- "warp_core",
- "warp_errors",
- "warpui_core",
-]
-
-[[package]]
 name = "httparse"
 version = "1.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7111,7 +7060,6 @@ name = "integration"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "app-installation-detection",
  "backtrace",
  "cfg-if",
  "chrono",
@@ -15445,7 +15393,6 @@ dependencies = [
  "ai_types",
  "alphanumeric-sort",
  "anyhow",
- "app-installation-detection",
  "arrayvec",
  "asset_cache",
  "asset_macro",
@@ -15492,7 +15439,6 @@ dependencies = [
  "command",
  "command-corrections",
  "computer_use",
- "computer_use_mcp",
  "concat-idents",
  "console_error_panic_hook",
  "content_inspector",
@@ -15539,7 +15485,6 @@ dependencies = [
  "hex",
  "http 1.4.0",
  "http_client",
- "http_server",
  "hyper",
  "image",
  "indexmap 2.12.0",
