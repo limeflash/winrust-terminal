@@ -1120,15 +1120,11 @@ pub const PREVIEW_FLAGS: &[FeatureFlag] = &[FeatureFlag::LrcActivitySignal];
 /// Features enabled for all release builds (i.e.: everything but WarpLocal).
 /// NOTE: if you are promoting a feature from Preview to launch, you'll likely
 /// want to enable the feature by default in app/Cargo.toml, rather than add it to RELEASE_FLAGS.
+///
+/// winrust-terminal: no autoupdate (WinRust's installer updates the terminal), no changelog, crash
+/// reporting, billing, handoff checkpoints, skill references or video recording: each of them polls or
+/// talks to Warp's servers, which this build does not have.
 pub const RELEASE_FLAGS: &[FeatureFlag] = &[
-    FeatureFlag::CreditEquivalentBillingUsage,
-    FeatureFlag::Autoupdate,
-    FeatureFlag::Changelog,
-    FeatureFlag::CrashReporting,
-    FeatureFlag::PeriodicHandoffCheckpoints,
-    FeatureFlag::FactorySkillReferences,
-    FeatureFlag::VideoRecording,
-    FeatureFlag::WindowsVideoRecording,
     FeatureFlag::ImeMarkedText,
     // Remote server binary is not yet supported on Windows.
     #[cfg(not(windows))]

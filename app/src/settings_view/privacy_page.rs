@@ -39,6 +39,7 @@ use super::settings_page::{
 use super::{SettingsAction, SettingsSection, ToggleSettingActionPair, flags};
 use crate::appearance::Appearance;
 use crate::auth::auth_manager::AuthManager;
+use crate::auth::AuthStateProvider;
 use crate::channel::ChannelState;
 use crate::modal::{Modal, ModalEvent, ModalViewState};
 use crate::send_telemetry_from_ctx;
@@ -1844,6 +1845,11 @@ impl SettingsWidget for DataManagementWidget {
         "data management delete account"
     }
 
+    // winrust-terminal: "Manage your data" links to Warp's account pages; a local identity has none.
+    fn should_render(&self, app: &AppContext) -> bool {
+        AuthStateProvider::as_ref(app).get().has_server_session()
+    }
+
     fn render(
         &self,
         _view: &Self::View,
@@ -1918,6 +1924,11 @@ impl SettingsWidget for PrivacyPolicyWidget {
 
     fn search_terms(&self) -> &str {
         "privacy policy terms"
+    }
+
+    // winrust-terminal: the policy link points at Warp's service, which this build does not use.
+    fn should_render(&self, app: &AppContext) -> bool {
+        AuthStateProvider::as_ref(app).get().has_server_session()
     }
 
     fn render(

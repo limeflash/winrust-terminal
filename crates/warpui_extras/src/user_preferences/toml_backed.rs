@@ -202,7 +202,23 @@ impl TomlBackedUserPreferences {
         std::fs::create_dir_all(parent_dir)?;
 
         let data = self.document.borrow().to_string();
-        std::fs::write(&self.file_path, data)?;
+        // winrust-terminal: write a sibling file and rename it over the settings, so a process
+        // killed mid-write leaves the old file rather than an empty or cut one (read back as
+        // defaults). A symlinked settings file is still written through, to keep the link.
+        let is_symlink = std::fs::symlink_metadata(&self.file_path)
+            .is_ok_and(|meta| meta.file_type().is_symlink());
+        if is_symlink {
+            std::fs::write(&self.file_path, data)?;
+        } else {
+            let mut tmp_name = self.file_path.as_os_str().to_owned();
+            tmp_name.push(".tmp");
+            let tmp_path = std::path::PathBuf::from(tmp_name);
+            std::fs::write(&tmp_path, data)?;
+            if let Err(err) = std::fs::rename(&tmp_path, &self.file_path) {
+                let _ = std::fs::remove_file(&tmp_path);
+                return Err(err.into());
+            }
+        }
         Ok(())
     }
 

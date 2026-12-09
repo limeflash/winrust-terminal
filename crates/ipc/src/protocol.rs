@@ -121,6 +121,9 @@ impl Response {
     }
 }
 
+/// The largest message `receive_message` accepts.
+const MAX_PAYLOAD_LEN: usize = 64 << 20;
+
 #[derive(thiserror::Error, Debug)]
 pub enum ProtocolError {
     /// An error occurred when serializing the request or response.
@@ -176,6 +179,14 @@ where
     // of a usize to get the total number of bytes we expect to read off the
     // wire.
     let payload_len = usize::from_be_bytes(header_buf);
+    // winrust-terminal: the length comes from whoever wrote to the pipe; an absurd one used to
+    // abort the whole app on allocation. Treat it as a broken connection instead.
+    if payload_len > MAX_PAYLOAD_LEN {
+        return Err(ProtocolError::Disconnected(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!("IPC message of {payload_len} bytes exceeds the {MAX_PAYLOAD_LEN}-byte limit"),
+        )));
+    }
 
     // Grow the initial buffer to a sufficient size and read the rest of the
     // message from the socket.

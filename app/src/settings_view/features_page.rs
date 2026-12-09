@@ -4986,6 +4986,11 @@ impl SettingsWidget for ShowChangelogWidget {
         "changelog updates"
     }
 
+    // winrust-terminal: the changelog toast is off in this build (FeatureFlag::Changelog), so the switch would do nothing.
+    fn should_render(&self, _app: &AppContext) -> bool {
+        FeatureFlag::Changelog.is_enabled()
+    }
+
     fn render(
         &self,
         view: &Self::View,

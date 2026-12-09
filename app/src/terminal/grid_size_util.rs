@@ -19,12 +19,12 @@ pub fn grid_cell_dimensions(
 ) -> Vector2F {
     let default_font_id = font_cache.select_font(font_family, Default::default());
     // Use the `m` character as a proxy for the average advance between two
-    // characters in the font. It's safe to unwrap here as we expect the `m`
-    // char to be present when we load the font.
-    let (m_glyph, _) = font_cache
-        .glyph_for_char(default_font_id, 'm', false)
-        .expect("font must contain a glyph for the 'm' character");
-    let advance = font_cache.glyph_advance(default_font_id, font_size, m_glyph);
+    // characters in the font. winrust-terminal: a font without an `m` (a symbol
+    // font picked as the terminal font) used to panic here on every start.
+    let advance = match font_cache.glyph_for_char(default_font_id, 'm', false) {
+        Some((m_glyph, _)) => font_cache.glyph_advance(default_font_id, font_size, m_glyph),
+        None => Err(anyhow::anyhow!("font has no glyph for the 'm' character")),
+    };
 
     // Get the font metrics that make up the total line height for the font.
     let ascent = font_cache.ascent(default_font_id, font_size);
@@ -52,7 +52,8 @@ pub fn grid_cell_dimensions(
             report_error!(
                 error.context("could not obtain advance for m glyph computing cell dimensions")
             );
-            Vector2F::new(1.0, height)
+            // A typical monospace advance is about 0.6 em; 1 px would squeeze every cell.
+            Vector2F::new((font_size * 0.6).round().max(1.), height)
         }
     }
 }

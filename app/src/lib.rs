@@ -618,15 +618,6 @@ impl LaunchMode {
         }
     }
 
-    /// Whether this launch mode should start the local loopback HTTP server
-    /// (`crates/http_server`), which serves app-installation detection and profiling on a
-    /// fixed port. Only GUI instances start it, since co-located windowless processes (daemon,
-    /// CLI, proxy, TUI) would otherwise contend for the fixed port.
-    #[cfg_attr(target_family = "wasm", allow(dead_code))]
-    fn should_start_local_http_server(&self) -> bool {
-        self.is_gui()
-    }
-
     /// Returns `true` if this process can build and sync codebase indices.
     fn supports_indexing(&self) -> bool {
         match self {
@@ -834,9 +825,8 @@ pub fn run() -> Result<()> {
             warp_cli::Command::CommandLine(cmd) => {
                 #[cfg(not(target_family = "wasm"))]
                 if let CliCommand::EnvironmentCheckout(args) = cmd.as_ref() {
-                    let (mut tracing_initialization, parent_context) =
+                    let mut tracing_initialization =
                         tracing::init_child_process(&args.requests_file)?;
-                    let _parent_context = parent_context.attach();
                     warp_logging::init(warp_logging::LogConfig {
                         frontend: warp_logging::LogFrontend::Cli,
                         log_destination: Some(warp_logging::LogDestination::Stderr),
@@ -929,7 +919,10 @@ fn run_worker_command(worker: &warp_cli::WorkerCommand) -> Result<()> {
             crate::ai::agent_sdk::driver::harness::acp::run_bridge(launch_file)
         }
         #[cfg(not(target_family = "wasm"))]
-        warp_cli::WorkerCommand::ComputerUseMcp(args) => run_computer_use_mcp(args),
+        warp_cli::WorkerCommand::ComputerUseMcp(_) => {
+            // winrust-terminal: the stdio computer-use MCP server (crates/computer_use_mcp) is cut.
+            Err(anyhow!("The computer use MCP server is not available in this build"))
+        }
         #[cfg(not(target_family = "wasm"))]
         warp_cli::WorkerCommand::RipgrepSearch {
             parent,
@@ -955,64 +948,6 @@ fn run_worker_command(worker: &warp_cli::WorkerCommand) -> Result<()> {
             panic!("Worker process not supported on WASM: {worker:?}")
         }
     }
-}
-
-/// Serves computer-use tools to an external agent harness over MCP on stdin/stdout.
-#[cfg(not(target_family = "wasm"))]
-fn run_computer_use_mcp(args: &warp_cli::computer_use_mcp::ComputerUseMcpArgs) -> Result<()> {
-    use computer_use_mcp::{
-        ComputerUseMcpConfig, ImageConstraints, KeyDialect, RecordingDestination,
-        ScreenshotDestination,
-    };
-    use warp_cli::computer_use_mcp::ComputerUseModelFamily;
-
-    use crate::ai::blocklist::video_recording_enabled;
-
-    if !FeatureFlag::ComputerUseMcp.is_enabled() {
-        return Err(anyhow!(
-            "The computer use MCP server is not enabled in this build"
-        ));
-    }
-    // Stdout is the protocol channel, so log to stderr. No crash reporting, no initialize_app.
-    warp_logging::init(warp_logging::LogConfig {
-        frontend: LogFrontend::Cli,
-        log_destination: Some(LogDestination::Stderr),
-        ..Default::default()
-    })?;
-    let run = args
-        .run_id
-        .as_ref()
-        .map(|run_id| {
-            let cli = std::env::current_exe().context("Failed to locate the Warp CLI")?;
-            anyhow::Ok((cli, run_id.clone()))
-        })
-        .transpose()?;
-    let recording = if args.no_recording || !video_recording_enabled() {
-        None
-    } else if let Some((cli, run_id)) = run.clone() {
-        Some(RecordingDestination::OzRun { cli, run_id })
-    } else {
-        Some(RecordingDestination::Directory(
-            args.recordings_dir
-                .clone()
-                .unwrap_or_else(|| std::env::temp_dir().join("warp-computer-use-recordings")),
-        ))
-    };
-    let (defaults, key_dialect) = match args.model_family {
-        ComputerUseModelFamily::Anthropic => (ImageConstraints::ANTHROPIC, KeyDialect::Anthropic),
-        ComputerUseModelFamily::OpenAi => (ImageConstraints::OPENAI, KeyDialect::OpenAi),
-    };
-    computer_use_mcp::run_stdio(ComputerUseMcpConfig {
-        image_constraints: ImageConstraints {
-            max_long_edge_px: args.max_long_edge_px.unwrap_or(defaults.max_long_edge_px),
-            max_total_px: args.max_total_px.unwrap_or(defaults.max_total_px),
-        },
-        key_dialect,
-        settle_delay: std::time::Duration::from_millis(args.settle_ms),
-        recording,
-        recording_end_card: FeatureFlag::VideoRecordingEndCard.is_enabled(),
-        screenshots: run.map(|(cli, run_id)| ScreenshotDestination { cli, run_id }),
-    })
 }
 
 /// Runs an integration test using the provided test driver.
@@ -2076,6 +2011,12 @@ pub(crate) fn initialize_app(
                 timer.mark_interval_end("FIRST_FRAME_DRAWN");
                 timer.compute_stats()
             });
+            // winrust-terminal: the stage timings went only to telemetry, which this build does not
+            // send; the log keeps them so start-up changes can be measured.
+            log::info!(
+                "startup timing: {}",
+                serde_json::to_string(&timing_data).unwrap_or_default()
+            );
             let event = TelemetryEvent::AppStartup(AppStartupInfo {
                 is_session_restoration_on: user_defaults_on_startup.should_restore_session,
                 is_screen_reader_enabled,
@@ -2756,16 +2697,6 @@ pub(crate) fn initialize_app(
         aliases.connect(ctx);
     });
 
-    #[cfg(not(target_family = "wasm"))]
-    if launch_mode.should_start_local_http_server() {
-        ctx.add_singleton_model(move |ctx| {
-            let routers = vec![
-                app_installation_detection::make_router(),
-                profiling::make_router(),
-            ];
-            http_server::HttpServer::new(routers, ctx)
-        });
-    }
     #[cfg(feature = "local_fs")]
     if matches!(
         launch_mode,
@@ -2860,6 +2791,11 @@ pub(crate) fn app_callbacks(
                 writer.terminate();
             });
 
+            // winrust-terminal: give up the single instance as soon as the session is saved, not
+            // after the LSP and PTY shutdown below, which can take seconds. Until then a launch
+            // with a URL (WinRust opening a folder) was handed to this dying instance and lost.
+            app_services::teardown(ctx);
+
             let auth_state = AuthStateProvider::as_ref(ctx).get();
             ctx.try_record_daily_app_focus_duration(
                 auth_state.user_id().map(|uid| uid.as_string()),
@@ -2887,10 +2823,7 @@ pub(crate) fn app_callbacks(
             #[cfg(all(feature = "local_tty", windows))]
             terminal::local_tty::shutdown_all_pty_event_loops(ctx);
 
-            // Tear down app services before spawning the new process, to
-            // ensure that the new process doesn't find the old process while
-            // attempting to enforce our single-instance policy on Linux.
-            app_services::teardown(ctx);
+            // App services were torn down above, before the new process is spawned.
             autoupdate::spawn_child_if_necessary(ctx);
 
             // Tear down any application profilers that are running, writing

@@ -84,8 +84,11 @@ impl SystemInfo {
         );
 
         // If we're doing automated heap usage tracking, set up periodic
-        // refreshes of the memory usage data.
-        Self::schedule_refresh(ctx);
+        // refreshes of the memory usage data. winrust-terminal: only telemetry reads the samples,
+        // so a build without a telemetry config does not wake up every five seconds for them.
+        if warp_core::channel::ChannelState::is_telemetry_available() {
+            Self::schedule_refresh(ctx);
+        }
 
         me
     }

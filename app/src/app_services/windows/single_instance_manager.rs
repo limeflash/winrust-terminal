@@ -134,6 +134,12 @@ impl SingleInstanceManager {
         }
     }
 
+    /// Closes the URI pipe server and the mutex handle (see `teardown`).
+    pub(super) fn shut_down(&mut self) {
+        self._server = None;
+        *SOLE_INSTANCE_MUTEX.lock() = Ok(None);
+    }
+
     /// Returns whether or not this process should be treated as the main instance of Warp.
     ///
     /// NOTE: If an unexpected error occurs, we return `true` since it's better to open a second

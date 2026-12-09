@@ -271,6 +271,13 @@ pub fn log_out_and_open_web(app: &mut AppContext) {
 
 // Log out the user, clears workspace state, stops running processes, and deletes database.
 pub fn log_out(app: &mut AppContext) {
+    // winrust-terminal: logging out deletes the SQLite database (sessions, history, Drive). With the
+    // local identity there is no account to leave, so a stray path here (a server event, a menu
+    // item, the CLI) must not wipe the user's data.
+    if !AuthStateProvider::as_ref(app).get().has_server_session() {
+        log::warn!("log_out ignored: local identity");
+        return;
+    }
     send_telemetry_sync_from_app_ctx!(TelemetryEvent::LogOut, app);
 
     CodebaseIndexManager::handle(app).update(app, |index_manager, ctx| {

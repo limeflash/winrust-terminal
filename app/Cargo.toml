@@ -304,13 +304,11 @@ winit = { workspace = true }
 wgpu.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-app-installation-detection.workspace = true
 async-io.workspace = true
 axum.workspace = true
 build_cache.workspace = true
 cloud_object_persistence.workspace = true
 comfy-table = "7.1.4"
-computer_use_mcp.workspace = true
 inquire = "0.9.1"
 diesel = { workspace = true, features = ["sqlite", "chrono"] }
 diesel_migrations = { version = "2.2.0", features = ["sqlite"] }
@@ -318,26 +316,20 @@ env_logger.workspace = true
 git2 = { version = "0.20.4", default-features = false, features = [
     "vendored-libgit2",
 ] }
-http_server.workspace = true
 hyper.workspace = true
 libsqlite3-sys = { version = "0.33.0", features = ["bundled"] }
 mio = { version = "1.1.1", features = ["os-poll", "os-ext"] }
-opentelemetry.workspace = true
-opentelemetry-http.workspace = true
-opentelemetry-otlp.workspace = true
-opentelemetry_sdk.workspace = true
 preview_proxy.workspace = true
 tokio.workspace = true
 tokio-util.workspace = true
-tracing-opentelemetry.workspace = true
-tracing-subscriber.workspace = true
 warp_errors = { workspace = true, features = ["tokio-errors", "websocket-errors"] }
 
-# AWS SDK (loading credentials for BYO LLM)
-aws-config = { version = "1.8.16", features = ["credentials-login"] }
-aws-credential-types = "1"
-aws-sdk-sts = { version = "1", default-features = false, features = ["default-https-client", "rt-tokio"] }
-aws-types = "1"
+# AWS SDK (loading credentials for BYO LLM). winrust-terminal: optional, behind the `aws_bedrock`
+# feature (off by default) until Bedrock with the user's own AWS keys is wired up.
+aws-config = { version = "1.8.16", features = ["credentials-login"], optional = true }
+aws-credential-types = { version = "1", optional = true }
+aws-sdk-sts = { version = "1", default-features = false, features = ["default-https-client", "rt-tokio"], optional = true }
+aws-types = { version = "1", optional = true }
 
 notify-debouncer-full.workspace = true
 rustls.workspace = true
@@ -467,6 +459,7 @@ embed-resource = "3.0"
 # Note that we support channel-specific enables for these features
 [features]
 tui = ["warp_terminal/tui", "warpui_core/tui"]
+aws_bedrock = ["dep:aws-config", "dep:aws-credential-types", "dep:aws-sdk-sts", "dep:aws-types"]
 ai_resume_button = []
 autoupdate = []
 figma_detection = []
@@ -508,8 +501,11 @@ managed_mcp_credential_refresh = []
 factory_mcp = []
 preview_urls_mcp = []
 default = [
+    # winrust-terminal: dropped from the defaults: shared_block_title_generation, git_credential_refresh,
+    # integration_command, artifact_command, remote_codebase_indexing, autoupdate_ui_revamp, get_started_tab,
+    # code_launch_modal (each needs Warp's servers or promotes them) and render_continuous_block_selections_with_single_border,
+    # reload_stale_conversation_files, default_waterfall_mode (their flags gate nothing).
     "osc_hyperlinks",
-    "render_continuous_block_selections_with_single_border",
     "shell_selector",
     "minimalist_ui",
     "avatar_in_tab_bar",
@@ -518,9 +514,6 @@ default = [
     "ligatures",
     "dynamic_workflow_enums",
     "rect_selection",
-    "reload_stale_conversation_files",
-    "default_waterfall_mode",
-    "autoupdate_ui_revamp",
     "command_correction_key",
     "kitty_images",
     "validate_autosuggestions",
@@ -528,7 +521,6 @@ default = [
     "mcp_server",
     "fast_forward_autoexecute_button",
     "command_palette_file_search",
-    "shared_block_title_generation",
     "tab_close_button_on_left",
     "code_find_replace",
     "linked_code_blocks",
@@ -541,10 +533,8 @@ default = [
     "revert_diff_hunk",
     "code_review_save_changes",
     "create_project_flow",
-    "get_started_tab",
     "file_tree",
     "vim_code_editor",
-    "code_launch_modal",
     "allow_ignoring_input_suggestions",
     "mcp_oauth",
     "expand_edit_to_pane",
@@ -552,8 +542,6 @@ default = [
     "discard_per_file_and_all_changes",
     "auto_open_code_review_pane",
     "inline_code_review",
-    "integration_command",
-    "artifact_command",
     "code_review_find",
     "async_find",
     "mcp_grouped_server_context",
@@ -589,8 +577,6 @@ default = [
     "skip_firebase_anonymous_user",
     "settings_file",
     "directory_tab_colors",
-    "git_credential_refresh",
-    "remote_codebase_indexing",
     "remote_code_review",
     "git_operations_in_code_review",
     "terminal_lifecycle_recovery",

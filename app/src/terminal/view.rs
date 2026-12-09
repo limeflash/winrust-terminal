@@ -5290,7 +5290,11 @@ impl TerminalView {
     }
 
     fn needs_pr_info_for_agent_context(&self, ctx: &AppContext) -> bool {
-        self.current_repo_path.is_some() && self.ai_input_model.as_ref(ctx).is_ai_input_enabled()
+        // winrust-terminal: only the built-in agent reads this context; without the AgentMode flag
+        // it ran `gh pr view` every minute in every git repository for nothing.
+        FeatureFlag::AgentMode.is_enabled()
+            && self.current_repo_path.is_some()
+            && self.ai_input_model.as_ref(ctx).is_ai_input_enabled()
     }
 
     /// Whether this terminal needs PR info from the git status model.
@@ -17827,21 +17831,24 @@ impl TerminalView {
                     items.push(self.paste_menu_item(ctx));
                 }
 
-                items.push(MenuItem::Separator);
-                items.push(
-                    MenuItemFields::new(share_block_label)
-                        .with_on_select_action(TerminalAction::ContextMenu(
-                            ContextMenuAction::OpenShareBlockModal {
-                                block_index: tail_block_index,
-                            },
-                        ))
-                        .with_key_shortcut_label(keybinding_name_to_display_string(
-                            "terminal:open_share_block_modal",
-                            ctx,
-                        ))
-                        .with_disabled(is_share_disabled)
-                        .into_item(),
-                );
+                // winrust-terminal: sharing a block uploads it to Warp's server, so a local identity does not get "Share...".
+                if AuthStateProvider::as_ref(ctx).get().has_server_session() {
+                    items.push(MenuItem::Separator);
+                    items.push(
+                        MenuItemFields::new(share_block_label)
+                            .with_on_select_action(TerminalAction::ContextMenu(
+                                ContextMenuAction::OpenShareBlockModal {
+                                    block_index: tail_block_index,
+                                },
+                            ))
+                            .with_key_shortcut_label(keybinding_name_to_display_string(
+                                "terminal:open_share_block_modal",
+                                ctx,
+                            ))
+                            .with_disabled(is_share_disabled)
+                            .into_item(),
+                    );
+                }
 
                 if FeatureFlag::CreatingSharedSessions.is_enabled()
                     && ContextFlag::CreateSharedSession.is_enabled()
@@ -17894,7 +17901,8 @@ impl TerminalView {
                                     .into_item(),
                             ]);
                         }
-                    } else {
+                    // winrust-terminal: the legacy "Ask Warp AI" answers through Warp's cloud, so a local identity does not get it.
+                    } else if AuthStateProvider::as_ref(ctx).get().has_server_session() {
                         items.extend([
                             MenuItem::Separator,
                             MenuItemFields::new("Ask Warp AI")
@@ -18534,7 +18542,10 @@ impl TerminalView {
                 .into_item(),
         ]);
 
-        if AISettings::as_ref(ctx).is_any_ai_enabled(ctx) {
+        // winrust-terminal: "AI command search" and "Ask Warp AI" go to Warp's cloud, so a local identity does not get them.
+        if AISettings::as_ref(ctx).is_any_ai_enabled(ctx)
+            && AuthStateProvider::as_ref(ctx).get().has_server_session()
+        {
             items.push(
                 MenuItemFields::new("AI command search")
                     .with_on_select_action(TerminalAction::InputContextMenuItem(

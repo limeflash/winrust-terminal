@@ -37,9 +37,12 @@ define_settings_group!(GeneralSettings, settings: [
         toml_path: "general.restore_session",
         description: "Whether to restore the previous session when Warp starts up.",
     },
+    // winrust-terminal: off by default. WinRust opens the terminal itself (Ctrl+Alt+T, menus);
+    // with `true` every start wrote it into HKCU\...\Run and Windows opened a window at sign-in.
+    // An installed copy that registered itself unregisters on its next start.
     add_app_as_login_item: LoginItem {
         type: bool,
-        default: true,
+        default: false,
         supported_platforms: SupportedPlatforms::OR(
             Box::new(SupportedPlatforms::MAC),
             Box::new(SupportedPlatforms::WINDOWS),

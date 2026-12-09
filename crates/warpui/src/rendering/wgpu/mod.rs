@@ -144,8 +144,17 @@ fn get_wgpu_instance() -> Arc<wgpu::Instance> {
 }
 
 /// Returns the set of wgpu backends that we can select from.
+///
+/// winrust-terminal: on Windows the default leaves out OpenGL (DX12, with Vulkan as fallback). The
+/// OpenGL drivers were the reason Warp started a crash-recovery copy of itself on every launch,
+/// which then relaunched with exactly `vulkan,dx12`; starting there skips both the GL context and
+/// that second process. `WGPU_BACKEND` still overrides it.
 fn wgpu_backend_options() -> wgpu::Backends {
-    wgpu::Backends::from_env().unwrap_or(wgpu::Backends::all())
+    wgpu::Backends::from_env().unwrap_or(if cfg!(windows) {
+        wgpu::Backends::DX12 | wgpu::Backends::VULKAN
+    } else {
+        wgpu::Backends::all()
+    })
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -195,7 +204,7 @@ pub async fn print_wgpu_adapters(
 #[cfg(not(target_family = "wasm"))]
 pub async fn is_low_power_gpu_available() -> bool {
     get_wgpu_instance()
-        .enumerate_adapters(::wgpu::Backends::all())
+        .enumerate_adapters(wgpu_backend_options())
         .await
         .iter()
         .any(|adapter| adapter.get_info().device_type == ::wgpu::DeviceType::IntegratedGpu)

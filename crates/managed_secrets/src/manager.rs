@@ -80,7 +80,7 @@ where
         client: Arc<dyn ManagedSecretsClient<RequestScope = RequestScope>>,
         actor_provider: Arc<dyn ActorProvider>,
     ) -> Self {
-        crate::envelope::init();
+        // winrust-terminal: no Tink registry to initialize (see envelope.rs).
         Self {
             client,
             actor_provider,

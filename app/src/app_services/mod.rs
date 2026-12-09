@@ -30,4 +30,6 @@ pub fn teardown(_ctx: &mut AppContext) {
 
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     linux::teardown(_ctx);
+    #[cfg(windows)]
+    windows::teardown(_ctx);
 }

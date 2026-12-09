@@ -3,12 +3,18 @@ use std::time::{Duration, SystemTime};
 
 pub use ai::api_keys::AwsCredentials;
 use ai::api_keys::{ApiKeyManager, AwsCredentialsRefreshStrategy, AwsCredentialsState};
+#[cfg(feature = "aws_bedrock")]
 use anyhow::Context;
+// winrust-terminal: the AWS SDK is behind the `aws_bedrock` feature (off by default); without it
+// the functions below keep their signatures and report that this build has no AWS support.
+#[cfg(feature = "aws_bedrock")]
 use aws_credential_types::provider::ProvideCredentials;
+#[cfg(feature = "aws_bedrock")]
 use aws_credential_types::provider::error::CredentialsError;
 use futures::channel::oneshot::channel;
 use futures::future::BoxFuture;
 use parking_lot::FairMutex;
+#[cfg(feature = "aws_bedrock")]
 use tokio::sync::Mutex;
 use vec1::vec1;
 use warp_errors::report_error;
@@ -31,6 +37,7 @@ pub enum LoadAwsCredentialsError {
     /// No AWS credentials are configured on this machine.
     /// The user needs to configure credentials via environment variables,
     /// shared credentials file (~/.aws/credentials), or other AWS credential sources.
+    #[cfg_attr(not(feature = "aws_bedrock"), allow(dead_code))]
     NotConfigured,
     /// AWS credentials are configured but could not be loaded.
     /// This can happen when credentials are expired, invalid, or the
@@ -49,6 +56,7 @@ impl std::fmt::Display for LoadAwsCredentialsError {
     }
 }
 
+#[cfg(feature = "aws_bedrock")]
 fn aws_profile_reference_for_message(profile: &str, capitalize_first_word: bool) -> String {
     let profile = profile.trim();
     if profile.is_empty() {
@@ -63,6 +71,7 @@ fn aws_profile_reference_for_message(profile: &str, capitalize_first_word: bool)
     }
 }
 
+#[cfg(feature = "aws_bedrock")]
 fn user_facing_aws_credentials_error_message(err: &CredentialsError, profile: &str) -> String {
     match err {
         CredentialsError::CredentialsNotLoaded(_) => format!(
@@ -120,9 +129,11 @@ pub(crate) fn aws_role_session_name(run_id: &str) -> String {
 /// `AssumeRoleWithWebIdentity` is unauthenticated (the web identity token is the
 /// credential), so we skip the default credentials chain via `no_credentials()`
 /// and reuse a single client across refreshes.
+#[cfg(feature = "aws_bedrock")]
 static STS_CLIENT_CACHE: Mutex<Option<(String, aws_sdk_sts::Client)>> = Mutex::const_new(None);
 
-pub(crate) async fn sts_client(region: &str) -> aws_sdk_sts::Client {
+#[cfg(feature = "aws_bedrock")]
+async fn sts_client(region: &str) -> aws_sdk_sts::Client {
     let mut cache = STS_CLIENT_CACHE.lock().await;
     if let Some((cached_region, client)) = cache.as_ref()
         && cached_region == region
@@ -140,6 +151,58 @@ pub(crate) async fn sts_client(region: &str) -> aws_sdk_sts::Client {
     client
 }
 
+/// Exchanges an OIDC web identity token for temporary AWS credentials (STS
+/// `AssumeRoleWithWebIdentity`).
+#[cfg(feature = "aws_bedrock")]
+pub(crate) async fn assume_role_with_web_identity(
+    region: &str,
+    role_arn: &str,
+    session_name: &str,
+    web_identity_token: &str,
+) -> anyhow::Result<AwsCredentials> {
+    let credentials = sts_client(region)
+        .await
+        .assume_role_with_web_identity()
+        .role_arn(role_arn)
+        .role_session_name(session_name)
+        .web_identity_token(web_identity_token)
+        .send()
+        .await
+        .map_err(|err| {
+            // Surface the AWS service error message for a user-friendly error.
+            let detail = err
+                .as_service_error()
+                .map(|e| e.to_string())
+                .unwrap_or_else(|| err.to_string());
+            report_error!(
+                anyhow::Error::new(err)
+                    .context("Bedrock OIDC: STS AssumeRoleWithWebIdentity SDK error")
+            );
+            anyhow::anyhow!("STS AssumeRoleWithWebIdentity failed: {detail}")
+        })?
+        .credentials
+        .context("STS response did not include credentials")?;
+
+    Ok(AwsCredentials::new(
+        credentials.access_key_id().to_string(),
+        credentials.secret_access_key().to_string(),
+        Some(credentials.session_token().to_string()),
+        SystemTime::try_from(*credentials.expiration()).ok(),
+    ))
+}
+
+#[cfg(not(feature = "aws_bedrock"))]
+pub(crate) async fn assume_role_with_web_identity(
+    _region: &str,
+    _role_arn: &str,
+    _session_name: &str,
+    _web_identity_token: &str,
+) -> anyhow::Result<AwsCredentials> {
+    Err(anyhow::anyhow!(
+        "This build has no AWS support (the `aws_bedrock` feature is off)"
+    ))
+}
+
 fn aws_credentials_state_for_error(err: LoadAwsCredentialsError) -> AwsCredentialsState {
     match err {
         LoadAwsCredentialsError::NotConfigured => AwsCredentialsState::Missing,
@@ -154,6 +217,16 @@ fn aws_credentials_state_for_error(err: LoadAwsCredentialsError) -> AwsCredentia
 /// # Arguments
 /// * `profile` - AWS profile name. If empty, uses the default AWS SDK behavior
 ///   (checks AWS_PROFILE env var, then uses "default").
+#[cfg(not(feature = "aws_bedrock"))]
+pub async fn load_aws_credentials_from_sdk(
+    _profile: &str,
+) -> Result<AwsCredentials, LoadAwsCredentialsError> {
+    Err(LoadAwsCredentialsError::CredentialsLoadFailed(
+        "This build has no AWS support".to_string(),
+    ))
+}
+
+#[cfg(feature = "aws_bedrock")]
 pub async fn load_aws_credentials_from_sdk(
     profile: &str,
 ) -> Result<AwsCredentials, LoadAwsCredentialsError> {
@@ -360,36 +433,13 @@ pub(crate) fn refresh_aws_credentials_oidc(
         async move {
             let token = token_future.await.map_err(bedrock_identity_token_error)?;
 
-            let client = sts_client(&config.region).await;
-            let session_name = aws_role_session_name(&config.task_id);
-            let credentials = client
-                .assume_role_with_web_identity()
-                .role_arn(&config.role_arn)
-                .role_session_name(session_name)
-                .web_identity_token(token.token)
-                .send()
-                .await
-                .map_err(|err| {
-                    // Surface the AWS service error message for a user-friendly error.
-                    let detail = err
-                        .as_service_error()
-                        .map(|e| e.to_string())
-                        .unwrap_or_else(|| err.to_string());
-                    report_error!(
-                        anyhow::Error::new(err)
-                            .context("Bedrock OIDC: STS AssumeRoleWithWebIdentity SDK error")
-                    );
-                    anyhow::anyhow!("STS AssumeRoleWithWebIdentity failed: {detail}")
-                })?
-                .credentials
-                .context("STS response did not include credentials")?;
-
-            anyhow::Ok(AwsCredentials::new(
-                credentials.access_key_id().to_string(),
-                credentials.secret_access_key().to_string(),
-                Some(credentials.session_token().to_string()),
-                SystemTime::try_from(*credentials.expiration()).ok(),
-            ))
+            assume_role_with_web_identity(
+                &config.region,
+                &config.role_arn,
+                &aws_role_session_name(&config.task_id),
+                &token.token,
+            )
+            .await
         },
         move |manager, result, ctx| {
             let loaded_successfully = result.is_ok();

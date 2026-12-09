@@ -99,7 +99,10 @@ pub fn initialize_cloud_preferences_syncer(
 
     // The settings surface decides whether this process participates in cloud
     // sync at all (e.g. the TUI keeps its config local).
-    let sync_enabled = settings::settings_mode().should_sync_to_cloud();
+    // winrust-terminal: nor does a local identity, which has no cloud to sync with (a five-minute
+    // retry timer and preference objects piling up in the local database otherwise).
+    let sync_enabled = settings::settings_mode().should_sync_to_cloud()
+        && crate::auth::AuthStateProvider::as_ref(ctx).get().has_server_session();
     CloudPreferencesSyncer::new(
         force_local_wins_on_startup,
         toml_file_path,

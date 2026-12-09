@@ -306,8 +306,10 @@ impl TelemetryApi {
         messages: Vec<RudderBatchMessageWithMetadata>,
         settings_snapshot: PrivacySettingsSnapshot,
     ) -> Result<()> {
-        if messages.is_empty() {
-            log::debug!("Dropping empty RudderStack telemetry batch");
+        // winrust-terminal: every send (the flush timer, login, shutdown, persisted events) ends
+        // here; a build without a telemetry config has nowhere to send them.
+        if messages.is_empty() || !ChannelState::is_telemetry_available() {
+            log::debug!("Dropping RudderStack telemetry batch");
             return Ok(());
         }
 

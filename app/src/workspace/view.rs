@@ -3236,7 +3236,9 @@ impl Workspace {
 
         // Show the Warp AI warm welcome iff the user hasn't dismissed it nor interacted with Warp AI before.
         // Also, avoid showing it in integration tests to prevent interaction with other tests.
+        // winrust-terminal: the welcome points at the cloud-only Warp AI button, so a local identity never sees it.
         let mut should_show_ai_assistant_warm_welcome: bool = !FeatureFlag::AgentMode.is_enabled()
+            && AuthStateProvider::as_ref(ctx).get().has_server_session()
             && AISettings::as_ref(ctx).is_any_ai_enabled(ctx)
             && !matches!(ChannelState::channel(), Channel::Integration)
             && ctx
@@ -6973,7 +6975,8 @@ impl Workspace {
             keybinding_name_to_display_string("app:reopen_closed_session", ctx);
 
         // 1. Agent (if AI enabled)
-        if is_any_ai_enabled {
+        // winrust-terminal: the built-in Agent tab talks to Warp's cloud, so a local identity does not get the entry.
+        if is_any_ai_enabled && AuthStateProvider::as_ref(ctx).get().has_server_session() {
             let mut agent_item = MenuItemFields::new("Agent")
                 .with_on_select_action(WorkspaceAction::AddAgentTab)
                 .with_icon(icons::Icon::LayoutAlt01);
@@ -21592,7 +21595,9 @@ impl Workspace {
         }
 
         // Legacy AI assistant button (non-agent-mode only)
+        // winrust-terminal: the panel answers through Warp's cloud, so with a local identity the button is hidden.
         if is_online
+            && AuthStateProvider::as_ref(ctx).get().has_server_session()
             && !FeatureFlag::AgentMode.is_enabled()
             && !is_web_anonymous_user
             && !self.current_workspace_state.is_ai_assistant_panel_open

@@ -48,6 +48,12 @@ impl ImportedConfigModel {
         use strum::IntoEnumIterator;
         self.started = true;
 
+        // winrust-terminal: off macOS the only importable terminal is Alacritty; without its flag
+        // the loop below parses nothing, so do not scan every system font for it first.
+        if cfg!(not(target_os = "macos")) && !FeatureFlag::AlacrittySettingsImport.is_enabled() {
+            return;
+        }
+
         let loaded_system_fonts = warpui::fonts::Cache::handle(ctx)
             .update(ctx, |font_cache, ctx| font_cache.all_system_fonts(ctx));
         ctx.spawn(loaded_system_fonts, |_, fonts, ctx| {

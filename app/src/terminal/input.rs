@@ -2287,6 +2287,8 @@ pub fn init(app: &mut AppContext) {
             "Open AI Command Suggestions",
             InputAction::ShowAiCommandSearch,
         )
+        // winrust-terminal: AI command search asks Warp's cloud, which this build does not have.
+        .with_enabled(|| false)
         .with_context_predicate(
             id!("Input")
                 & !id!(SharedSessionStatus::reader().as_keymap_context())

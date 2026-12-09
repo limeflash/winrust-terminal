@@ -353,15 +353,19 @@ where
                 let mut can_read = false;
                 let mut can_write = false;
 
-                self.poll
+                // winrust-terminal: a failed registration (or poll below) ends this loop like a
+                // lost PTY, so the tab says it disconnected; a panic left it silently dead.
+                let registered = self
+                    .poll
                     .registry()
                     .register(&mut self.rx, CHANNEL_TOKEN, Interest::READABLE)
-                    .unwrap();
-
-                // Register TTY through EventedRW interface.
-                self.pty
-                    .register(&self.poll, Interest::READABLE | Interest::WRITABLE)
-                    .unwrap();
+                    // Register TTY through EventedRW interface.
+                    .and_then(|()| {
+                        self.pty
+                            .register(&self.poll, Interest::READABLE | Interest::WRITABLE)
+                    })
+                    .inspect_err(|err| log::error!("Could not register the PTY event loop: {err:?}"))
+                    .is_ok();
 
                 let mut events = Events::with_capacity(1024);
 
@@ -371,6 +375,9 @@ where
                 let mut replacing_shell = false;
 
                 'event_loop: loop {
+                    if !registered {
+                        break 'event_loop;
+                    }
                     // Clear the events so that we can reliably equate the absence of events
                     // to the timeout being fired.
                     events.clear();
@@ -381,7 +388,10 @@ where
                     if let Err(err) = self.poll.poll(&mut events, sync_state_timeout) {
                         match err.kind() {
                             ErrorKind::Interrupted => continue,
-                            _ => panic!("EventLoop polling error: {err:?}"),
+                            _ => {
+                                log::error!("EventLoop polling error: {err:?}");
+                                break 'event_loop;
+                            }
                         }
                     }
 
