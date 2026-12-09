@@ -32,7 +32,11 @@ env:
   # app/build.rs names the product with these (what bundle.ps1 sets for the oss channel).
   CARGO_BIN_NAME: oss
   WARP_APP_NAME: WarpOss
-  FEATURES: release_bundle,gui
+  # No `gui`: in this build it only adds voice input, which transcribes on Warp's servers and pulls in
+  # an audio stack (cpal, rubato, rustfft).
+  FEATURES: release_bundle
+  # app/build.rs puts ConPTY and the exe's resource file in the profile's target folder.
+  CARGO_FULL_PROFILE: release-lto
   # shown on the About page: the tag for a release, dev-<commit> otherwise (Warp's own GIT_RELEASE_TAG stays unset)
   WINRUST_TERMINAL_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('dev-{0}', github.sha) }}
 
@@ -66,16 +70,17 @@ jobs:
           save-if: ${{ github.event_name != 'pull_request' }}
 
       - name: Build
-        run: cargo build -p warp --release --bin warp-oss --features $env:FEATURES
+        # release-lto: the release profile with thin LTO (Cargo.toml), a smaller and faster exe.
+        run: cargo build -p warp --profile release-lto --bin warp-oss --features $env:FEATURES
 
       - name: Pack
         id: pack
         env:
           # prepare_bundled_resources.ps1 runs the built exe with dump-settings-schema (as bundle.ps1 does)
-          SETTINGS_SCHEMA_EXECUTABLE: 'C:\t\release\warp-oss.exe'
+          SETTINGS_SCHEMA_EXECUTABLE: 'C:\t\release-lto\warp-oss.exe'
         run: |
           $ErrorActionPreference = 'Stop'
-          $out = 'C:\t\release'
+          $out = 'C:\t\release-lto'
           $pkg = 'C:\pkg\WinRustTerminal'
           New-Item -ItemType Directory -Force $pkg | Out-Null
           Copy-Item "$out\warp-oss.exe" $pkg
