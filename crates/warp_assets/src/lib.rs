@@ -15,6 +15,25 @@ use warpui_core::AssetProvider;
 // embedded asset set to keep the CLI binary small — mirroring the carve-out
 // already applied for the WASM target above.
 #[cfg_attr(feature = "standalone", exclude = "async/**")]
+// winrust-terminal: pictures of screens this build never shows (onboarding for a user who is always
+// onboarded, cloud agent, Oz, upgrade and capacity promos) and pictures nothing references. A
+// missing asset just fails to load; the theme backgrounds and the OpenWarp banner stay.
+#[exclude = "async/png/onboarding/agent_intention/**"]
+#[exclude = "async/png/onboarding/terminal_intention/**"]
+#[exclude = "async/png/onboarding/thirdparty_*"]
+#[exclude = "async/png/onboarding/welcome_*"]
+#[exclude = "async/png/onboarding/onboarding_bg.png"]
+#[exclude = "async/png/onboarding/hoa_welcome_banner.png"]
+#[exclude = "async/png/onboarding/agent_cli_launch_banner.png"]
+#[exclude = "async/png/onboarding/orchestration_launch_banner.png"]
+#[exclude = "async/png/onboarding/auto_handoff_sleep_banner.png"]
+#[exclude = "async/png/onboarding/custom_model_router_intro_banner.png"]
+#[exclude = "async/png/oz_*"]
+#[exclude = "async/png/agents_3_*"]
+#[exclude = "async/png/Trial-Image.png"]
+#[exclude = "async/png/code_launch_swe_bench.png"]
+#[exclude = "async/png/build_spiral.png"]
+#[exclude = "async/png/concurrency_limit_header.png"]
 pub struct Assets;
 
 impl AssetProvider for Assets {
