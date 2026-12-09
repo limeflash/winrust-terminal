@@ -3,6 +3,8 @@ members = [
   "crates/*",
   "app",
 ]
+# winrust-terminal: warp_tui is not built (it depends on warp and cloud-agent code), so it must not break silently when app code is cut.
+exclude = ["crates/warp_tui"]
 resolver = "2"
 
 # Include all members except serve-wasm (since it's a helper helper for serving
