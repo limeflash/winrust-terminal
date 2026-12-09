@@ -13,8 +13,12 @@ pub struct AntivirusInfo(Option<String>);
 
 impl AntivirusInfo {
     pub fn new(_ctx: &mut ModelContext<Self>) -> Self {
+        // winrust-terminal: the antivirus name only tags telemetry and crash reports, which this
+        // build does not send, so the COM scan is skipped without a telemetry config.
         #[cfg(windows)]
-        _ctx.spawn(async move { Self::scan().await }, Self::on_scan_complete);
+        if warp_core::channel::ChannelState::is_telemetry_available() {
+            _ctx.spawn(async move { Self::scan().await }, Self::on_scan_complete);
+        }
 
         Self(None)
     }
