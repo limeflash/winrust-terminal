@@ -2079,6 +2079,12 @@ pub(crate) fn initialize_app(
                 timer.mark_interval_end("FIRST_FRAME_DRAWN");
                 timer.compute_stats()
             });
+            // winrust-terminal: the stage timings went only to telemetry, which this build does not
+            // send; the log keeps them so start-up changes can be measured.
+            log::info!(
+                "startup timing: {}",
+                serde_json::to_string(&timing_data).unwrap_or_default()
+            );
             let event = TelemetryEvent::AppStartup(AppStartupInfo {
                 is_session_restoration_on: user_defaults_on_startup.should_restore_session,
                 is_screen_reader_enabled,
