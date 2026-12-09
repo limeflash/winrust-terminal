@@ -53,10 +53,15 @@ pub fn pass_startup_args_to_existing_instance(
         if args.urls.is_empty() {
             // If there are no URLs on the command line, send one to open a new
             // window using the same current working directory as this process.
-            let mut open_new_url = format!("{}://action/new_window", ChannelState::url_scheme());
+            let mut url =
+                Url::parse(&format!("{}://action/new_window", ChannelState::url_scheme()))?;
             if let Ok(current_dir) = std::env::current_dir() {
                 match current_dir.into_os_string().into_string() {
-                    Ok(current_dir) => open_new_url.push_str(&format!("?path={}", current_dir)),
+                    // Percent-encoded, so a folder name with `&`, `#`, `%` or `+` arrives intact
+                    // (the receiver reads it back with `query_pairs`).
+                    Ok(current_dir) => {
+                        url.query_pairs_mut().append_pair("path", &current_dir);
+                    }
                     Err(os_string) => {
                         report_error!(
                             "Failed to convert OsString to String",
@@ -66,7 +71,6 @@ pub fn pass_startup_args_to_existing_instance(
                 }
             }
 
-            let url = Url::parse(&open_new_url)?;
             forward_uri_to_sole_running_instance(vec![url]).await?
         } else {
             forward_uri_to_sole_running_instance(args.urls.clone()).await?
@@ -74,6 +78,16 @@ pub fn pass_startup_args_to_existing_instance(
 
         Ok(())
     })
+}
+
+/// Stops taking URLs and releases the single-instance mutex, so the next launch becomes the main
+/// instance instead of forwarding to this one while it shuts down.
+pub(super) fn teardown(_ctx: &mut AppContext) {
+    #[cfg(feature = "release_bundle")]
+    {
+        use warpui::SingletonEntity as _;
+        SingleInstanceManager::handle(_ctx).update(_ctx, |manager, _| manager.shut_down());
+    }
 }
 
 pub(super) fn init(_ctx: &mut AppContext) {

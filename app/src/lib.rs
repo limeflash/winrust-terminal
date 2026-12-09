@@ -2863,6 +2863,11 @@ pub(crate) fn app_callbacks(
                 writer.terminate();
             });
 
+            // winrust-terminal: give up the single instance as soon as the session is saved, not
+            // after the LSP and PTY shutdown below, which can take seconds. Until then a launch
+            // with a URL (WinRust opening a folder) was handed to this dying instance and lost.
+            app_services::teardown(ctx);
+
             let auth_state = AuthStateProvider::as_ref(ctx).get();
             ctx.try_record_daily_app_focus_duration(
                 auth_state.user_id().map(|uid| uid.as_string()),
@@ -2890,10 +2895,7 @@ pub(crate) fn app_callbacks(
             #[cfg(all(feature = "local_tty", windows))]
             terminal::local_tty::shutdown_all_pty_event_loops(ctx);
 
-            // Tear down app services before spawning the new process, to
-            // ensure that the new process doesn't find the old process while
-            // attempting to enforce our single-instance policy on Linux.
-            app_services::teardown(ctx);
+            // App services were torn down above, before the new process is spawned.
             autoupdate::spawn_child_if_necessary(ctx);
 
             // Tear down any application profilers that are running, writing
