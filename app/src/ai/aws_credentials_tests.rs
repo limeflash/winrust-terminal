@@ -1,8 +1,12 @@
+#[cfg(feature = "aws_bedrock")]
 use std::time::Duration;
 
+#[cfg(feature = "aws_bedrock")]
 use aws_credential_types::provider::error::CredentialsError;
 
-use super::{bedrock_identity_token_error, user_facing_aws_credentials_error_message};
+use super::bedrock_identity_token_error;
+#[cfg(feature = "aws_bedrock")]
+use super::user_facing_aws_credentials_error_message;
 use crate::ai::agent_sdk::driver::AgentDriverError;
 use crate::server::server_api::managed_secrets::IdentityTokenUserFacingError;
 
@@ -30,6 +34,7 @@ fn bedrock_mint_error_does_not_surface_untrusted_error_details() {
     );
 }
 
+#[cfg(feature = "aws_bedrock")]
 #[test]
 fn maps_credentials_not_loaded_to_user_message() {
     let message = user_facing_aws_credentials_error_message(
@@ -43,6 +48,7 @@ fn maps_credentials_not_loaded_to_user_message() {
     );
 }
 
+#[cfg(feature = "aws_bedrock")]
 #[test]
 fn maps_invalid_configuration_to_user_message() {
     let message = user_facing_aws_credentials_error_message(
@@ -56,6 +62,7 @@ fn maps_invalid_configuration_to_user_message() {
     );
 }
 
+#[cfg(feature = "aws_bedrock")]
 #[test]
 fn maps_provider_timeout_to_user_message() {
     let message = user_facing_aws_credentials_error_message(
@@ -69,6 +76,7 @@ fn maps_provider_timeout_to_user_message() {
     );
 }
 
+#[cfg(feature = "aws_bedrock")]
 #[test]
 fn maps_provider_error_to_user_message() {
     let message = user_facing_aws_credentials_error_message(
@@ -82,6 +90,7 @@ fn maps_provider_error_to_user_message() {
     );
 }
 
+#[cfg(feature = "aws_bedrock")]
 #[test]
 fn maps_unhandled_error_to_user_message() {
     let message = user_facing_aws_credentials_error_message(

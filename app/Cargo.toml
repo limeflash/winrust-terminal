@@ -324,11 +324,12 @@ tokio.workspace = true
 tokio-util.workspace = true
 warp_errors = { workspace = true, features = ["tokio-errors", "websocket-errors"] }
 
-# AWS SDK (loading credentials for BYO LLM)
-aws-config = { version = "1.8.16", features = ["credentials-login"] }
-aws-credential-types = "1"
-aws-sdk-sts = { version = "1", default-features = false, features = ["default-https-client", "rt-tokio"] }
-aws-types = "1"
+# AWS SDK (loading credentials for BYO LLM). winrust-terminal: optional, behind the `aws_bedrock`
+# feature (off by default) until Bedrock with the user's own AWS keys is wired up.
+aws-config = { version = "1.8.16", features = ["credentials-login"], optional = true }
+aws-credential-types = { version = "1", optional = true }
+aws-sdk-sts = { version = "1", default-features = false, features = ["default-https-client", "rt-tokio"], optional = true }
+aws-types = { version = "1", optional = true }
 
 notify-debouncer-full.workspace = true
 rustls.workspace = true
@@ -458,6 +459,7 @@ embed-resource = "3.0"
 # Note that we support channel-specific enables for these features
 [features]
 tui = ["warp_terminal/tui", "warpui_core/tui"]
+aws_bedrock = ["dep:aws-config", "dep:aws-credential-types", "dep:aws-sdk-sts", "dep:aws-types"]
 ai_resume_button = []
 autoupdate = []
 figma_detection = []
