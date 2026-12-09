@@ -613,7 +613,8 @@ impl SettingsPageMeta for ShowBlocksView {
             .get()
             .is_anonymous_or_logged_out();
 
-        !is_anonymous
+        // winrust-terminal: the page lists blocks shared on Warp's server, so a local identity does not get it.
+        !is_anonymous && AuthStateProvider::as_ref(ctx).get().has_server_session()
     }
 
     fn on_page_selected(&mut self, _: bool, ctx: &mut ViewContext<Self>) {

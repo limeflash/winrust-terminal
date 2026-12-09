@@ -566,6 +566,8 @@ pub fn init(app: &mut AppContext) {
             "Share selected block",
             TerminalAction::OpenShareModal,
         )
+        // winrust-terminal: sharing a block uploads it to Warp's server, which this build does not have.
+        .with_enabled(|| false)
         .with_custom_action(CustomAction::CreateBlockPermalink)
         .with_context_predicate(
             id!("Terminal") & eq!("TerminalView_BlockSelectionCardinality", "One"),
@@ -798,7 +800,8 @@ pub fn init(app: &mut AppContext) {
             "Ask Warp AI about Selection",
             TerminalAction::ContextMenu(ContextMenuAction::AskAI(AskAISource::SelectedBlockOrText)),
         )
-        .with_enabled(|| !FeatureFlag::AgentMode.is_enabled())
+        // winrust-terminal: the legacy "Ask Warp AI" answers through Warp's cloud, which this build does not have.
+        .with_enabled(|| false)
         .with_custom_action(CustomAction::AttachSelectionAsAgentModeContext)
         .with_group(bindings::BindingGroup::WarpAi.as_str())
         .with_context_predicate(
@@ -816,7 +819,8 @@ pub fn init(app: &mut AppContext) {
             "Ask Warp AI about last block",
             TerminalAction::ContextMenu(ContextMenuAction::AskAI(AskAISource::LastBlock)),
         )
-        .with_enabled(|| !FeatureFlag::AgentMode.is_enabled())
+        // winrust-terminal: the legacy "Ask Warp AI" answers through Warp's cloud, which this build does not have.
+        .with_enabled(|| false)
         .with_key_binding("ctrl-shift->")
         .with_group(bindings::BindingGroup::WarpAi.as_str())
         .with_context_predicate(
@@ -827,7 +831,8 @@ pub fn init(app: &mut AppContext) {
             "Ask Warp AI",
             TerminalAction::ContextMenu(ContextMenuAction::AskAI(AskAISource::SelectedInputText)),
         )
-        .with_enabled(|| !FeatureFlag::AgentMode.is_enabled())
+        // winrust-terminal: the legacy "Ask Warp AI" answers through Warp's cloud, which this build does not have.
+        .with_enabled(|| false)
         .with_group(bindings::BindingGroup::WarpAi.as_str())
         .with_key_binding("ctrl-shift-space")
         .with_context_predicate(id!("Input") & id!(flags::IS_ANY_AI_ENABLED)),
