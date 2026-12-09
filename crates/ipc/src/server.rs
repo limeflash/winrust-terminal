@@ -23,7 +23,7 @@ use crate::service::ServiceImpl;
 #[async_trait]
 pub(super) trait AnyServiceImpl: Send + Sync {
     /// Errs (with a message for the client) when the request bytes do not deserialize.
-    async fn handle_request(&self, request: &[u8]) -> Result<Vec<u8>, String>;
+    async fn handle_request(&self, request: &[u8]) -> std::result::Result<Vec<u8>, String>;
 
     fn clone_service(&self) -> Box<dyn AnyServiceImpl>;
 }
@@ -34,7 +34,7 @@ where
     S: Service,
     I: ServiceImpl<Service = S> + Clone + Sized,
 {
-    async fn handle_request(&self, request_bytes: &[u8]) -> Result<Vec<u8>, String> {
+    async fn handle_request(&self, request_bytes: &[u8]) -> std::result::Result<Vec<u8>, String> {
         // A malformed request (another process, an older client) fails that request, not the task.
         let request: S::Request = bincode::deserialize(request_bytes)
             .map_err(|err| format!("Failed to deserialize request bytes: {err}"))?;
