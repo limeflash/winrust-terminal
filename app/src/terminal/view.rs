@@ -5290,7 +5290,11 @@ impl TerminalView {
     }
 
     fn needs_pr_info_for_agent_context(&self, ctx: &AppContext) -> bool {
-        self.current_repo_path.is_some() && self.ai_input_model.as_ref(ctx).is_ai_input_enabled()
+        // winrust-terminal: only the built-in agent reads this context; without the AgentMode flag
+        // it ran `gh pr view` every minute in every git repository for nothing.
+        FeatureFlag::AgentMode.is_enabled()
+            && self.current_repo_path.is_some()
+            && self.ai_input_model.as_ref(ctx).is_ai_input_enabled()
     }
 
     /// Whether this terminal needs PR info from the git status model.
