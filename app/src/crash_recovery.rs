@@ -316,8 +316,10 @@ fn choose_crash_recovery_mechanism(
     // On Windows, if we haven't overridden the set of wgpu backends to use,
     // spawn a crash recovery process that won't attempt to initialize the
     // OpenGL backend.
+    // winrust-terminal: OpenGL is already left out by default on Windows (see
+    // `wgpu_backend_options`), so this case needs no recovery process.
     if cfg!(windows) && wgpu_backends.is_none() {
-        return Some(RecoveryMechanism::DisableOpenGL);
+        return None;
     }
 
     let is_only_vulkan_enabled = wgpu_backends
